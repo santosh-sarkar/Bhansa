@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useForm } from 'react-hook-form'
@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { routes } from '@/config/routes'
 import { api } from '@/lib/apiClient'
 import { Loader2, Mail, Lock, User, Building, AlertCircle, CheckCircle } from 'lucide-react'
+import { useAuthStore } from '@/store/authStore'
 
 const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -35,6 +36,15 @@ type RegisterForm = z.infer<typeof registerSchema>
 
 export default function RegisterPage() {
   const router = useRouter()
+  const { isAuthenticated } = useAuthStore()
+
+  // Redirect authenticated users to dashboard
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.push(routes.dashboard)
+    }
+  }, [isAuthenticated, router])
+
   const [isLoading, setIsLoading] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)

@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense } from 'react'
+import { Suspense, useEffect } from 'react'
 import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -18,6 +18,7 @@ import { api } from '@/lib/apiClient'
 import { tokenStore } from '@/lib/tokenStore'
 import { Loader2, Mail, Lock, AlertCircle } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAuthStore } from '@/store/authStore'
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -30,7 +31,15 @@ function LoginFormContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const queryClient = useQueryClient()
+  const { isAuthenticated } = useAuthStore()
   const redirect = searchParams.get('redirect') || routes.dashboard
+
+  // Redirect authenticated users to dashboard
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace(redirect)
+    }
+  }, [isAuthenticated, redirect, router])
 
   const [isLoading, setIsLoading] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
