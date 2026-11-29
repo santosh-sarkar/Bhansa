@@ -49,7 +49,7 @@ const updatePlanSchema = z.object({
 
 // All routes require authentication and Super Admin role
 superAdminPlanRouter.use(authMiddleware);
-superAdminPlanRouter.use(requireSuperAdmin);
+superAdminPlanRouter.use(requireSuperAdmin());
 
 // List plans
 superAdminPlanRouter.get(

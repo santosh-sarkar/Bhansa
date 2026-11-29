@@ -30,7 +30,7 @@ const organizationIdSchema = z.object({
 
 // All routes require authentication and Super Admin role
 superAdminOrgRouter.use(authMiddleware);
-superAdminOrgRouter.use(requireSuperAdmin);
+superAdminOrgRouter.use(requireSuperAdmin());
 
 // List organizations
 superAdminOrgRouter.get(

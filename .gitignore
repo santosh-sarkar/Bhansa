@@ -31,4 +31,5 @@ Thumbs.db
 .coverage/
 .playwright-mcp/
 
-login.json
+owner.json
+superadmin.json

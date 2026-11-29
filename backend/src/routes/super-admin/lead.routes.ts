@@ -27,7 +27,7 @@ const leadIdSchema = z.object({
 
 // All routes require authentication and Super Admin role
 superAdminLeadRouter.use(authMiddleware);
-superAdminLeadRouter.use(requireSuperAdmin);
+superAdminLeadRouter.use(requireSuperAdmin());
 
 // List leads
 superAdminLeadRouter.get(

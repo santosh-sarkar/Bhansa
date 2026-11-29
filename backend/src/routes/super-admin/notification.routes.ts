@@ -8,7 +8,7 @@ const superAdminNotificationRouter = Router();
 
 // All routes require authentication and Super Admin role
 superAdminNotificationRouter.use(authMiddleware);
-superAdminNotificationRouter.use(requireSuperAdmin);
+superAdminNotificationRouter.use(requireSuperAdmin());
 
 // Get unread notification count for super admin
 superAdminNotificationRouter.get(

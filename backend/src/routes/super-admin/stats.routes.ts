@@ -8,7 +8,7 @@ const superAdminStatsRouter = Router();
 
 // All routes require authentication and Super Admin role
 superAdminStatsRouter.use(authMiddleware);
-superAdminStatsRouter.use(requireSuperAdmin);
+superAdminStatsRouter.use(requireSuperAdmin());
 
 // Get platform stats
 superAdminStatsRouter.get(

@@ -45,7 +45,7 @@ const changePlanSchema = z.object({
 
 // All routes require authentication and Super Admin role
 superAdminSubscriptionRouter.use(authMiddleware);
-superAdminSubscriptionRouter.use(requireSuperAdmin);
+superAdminSubscriptionRouter.use(requireSuperAdmin());
 
 // List subscriptions
 superAdminSubscriptionRouter.get(
