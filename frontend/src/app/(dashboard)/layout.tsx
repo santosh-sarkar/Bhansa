@@ -412,8 +412,8 @@ export default function DashboardLayout({
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { user, hasPermission, hasRole, logout, getCurrentOutletId } = useAuthStore()
-  const { isAuthenticated, isLoading } = useAuth()
+  const { user, hasPermission, hasRole, getCurrentOutletId } = useAuthStore()
+  const { logout, isAuthenticated, isLoading } = useAuth()
 
   // Initialize notification socket for this session
   useNotificationSocket()

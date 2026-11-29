@@ -41,10 +41,16 @@ export function useAuth() {
 
   const handleLogout = async () => {
     try {
-      await api.post('/auth/logout')
+      const result = await api.post('/auth/logout')
+      // Only clear local state and navigate if API call succeeded
+      if (!result.error) {
+        tokenStore.clear()
+        logout()
+        queryClient.clear()
+        window.location.href = '/login'
+      }
     } catch {
-      // Ignore logout errors
-    } finally {
+      // Even on error, clear local state and redirect
       tokenStore.clear()
       logout()
       queryClient.clear()
