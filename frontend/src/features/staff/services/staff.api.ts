@@ -62,15 +62,57 @@ export interface UpdateAssignmentsInput {
   outletIds: string[]
 }
 
+interface BackendStaffAssignment {
+  id: string
+  role: { id: number; code: string; name: string } | string
+  outletId: string | null
+  outletName: string | null
+  isActive: boolean
+}
+
+interface BackendStaffMember {
+  id: string
+  email: string
+  full_name: string
+  is_active: boolean
+  email_verified_at: string | null
+  created_at: string
+  updated_at: string
+  assignments: BackendStaffAssignment[]
+}
+
+function mapStaffMember(s: BackendStaffMember): StaffMember {
+  return {
+    id: s.id,
+    email: s.email,
+    fullName: s.full_name,
+    isActive: s.is_active,
+    emailVerifiedAt: s.email_verified_at,
+    createdAt: s.created_at,
+    updatedAt: s.updated_at,
+    assignments: s.assignments.map((a) => ({
+      id: a.id,
+      role: typeof a.role === 'object' ? a.role.code : a.role,
+      outletId: a.outletId,
+      outletName: a.outletName,
+      isActive: a.isActive,
+    })),
+  }
+}
+
 export async function fetchStaff(params?: {
   page?: number
   limit?: number
   status?: string
   role?: string
 }): Promise<StaffListResponse> {
-  const result = await api.get<StaffListResponse>('/staff', { params })
+  const result = await api.get<{ staff: BackendStaffMember[]; meta: { page: number; limit: number; total: number; totalPages: number } }>('/staff', { params })
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  const data = result.data!
+  return {
+    data: data.staff.map(mapStaffMember),
+    meta: data.meta,
+  }
 }
 
 // Map backend InvitationResponse to frontend Invitation
