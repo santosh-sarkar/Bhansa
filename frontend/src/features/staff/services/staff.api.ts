@@ -35,7 +35,7 @@ export interface Invitation {
     id: string
     fullName: string
     email: string
-  }
+  } | null
 }
 
 export interface InvitationsListResponse {
@@ -73,20 +73,56 @@ export async function fetchStaff(params?: {
   return result.data!
 }
 
+// Map backend InvitationResponse to frontend Invitation
+interface BackendInvitation {
+  id: string
+  email: string
+  role?: { code: string }
+  outlet?: { id: string; name: string } | null
+  status: string
+  expires_at?: string
+  expiresAt?: string
+  created_at?: string
+  createdAt?: string
+  invited_by?: { id: string; full_name: string; email?: string } | null
+}
+
+function mapInvitation(inv: BackendInvitation): Invitation {
+  return {
+    id: inv.id,
+    email: inv.email,
+    role: inv.role?.code ?? '',
+    outletId: inv.outlet?.id ?? null,
+    outletName: inv.outlet?.name ?? null,
+    status: inv.status as Invitation['status'],
+    expiresAt: inv.expires_at ?? inv.expiresAt ?? '',
+    createdAt: inv.created_at ?? inv.createdAt ?? '',
+    invitedBy: inv.invited_by ? {
+      id: inv.invited_by.id,
+      fullName: inv.invited_by.full_name,
+      email: inv.invited_by.email ?? '',
+    } : null,
+  }
+}
+
 export async function fetchInvitations(params?: {
   page?: number
   limit?: number
   status?: string
 }): Promise<InvitationsListResponse> {
-  const result = await api.get<InvitationsListResponse>('/staff/invitations', { params })
+  const result = await api.get<{ invitations: BackendInvitation[]; meta: { page: number; limit: number; total: number; totalPages: number } }>('/staff/invitations', { params })
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  const data = result.data!
+  return {
+    data: data.invitations.map(mapInvitation),
+    meta: data.meta,
+  }
 }
 
 export async function createInvitation(data: CreateInvitationInput): Promise<Invitation> {
-  const result = await api.post<Invitation>('/staff/invitations', data)
+  const result = await api.post<BackendInvitation>('/staff/invitations', data)
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return mapInvitation(result.data!)
 }
 
 export async function revokeInvitation(id: string): Promise<void> {
