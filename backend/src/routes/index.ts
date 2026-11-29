@@ -21,12 +21,7 @@ import { notificationRouter } from '@/routes/notification/notification.routes';
 import { analyticsRouter } from '@/routes/analytics/analytics.routes';
 import { inventoryReportRouter } from '@/routes/analytics/inventory-report.routes';
 import { consolidatedRouter } from '@/routes/analytics/consolidated.routes';
-import { superAdminOrgRouter } from '@/routes/super-admin/organization.routes';
-import { superAdminPlanRouter } from '@/routes/super-admin/plan.routes';
-import { superAdminSubscriptionRouter } from '@/routes/super-admin/subscription.routes';
-import { superAdminLeadRouter } from '@/routes/super-admin/lead.routes';
-import { superAdminStatsRouter } from '@/routes/super-admin/stats.routes';
-import { superAdminNotificationRouter } from '@/routes/super-admin/notification.routes';
+import { superAdminRouter } from '@/routes/super-admin';
 
 export const apiRouter = Router();
 
@@ -51,9 +46,4 @@ apiRouter.use(notificationRouter);
 apiRouter.use(analyticsRouter);
 apiRouter.use(inventoryReportRouter);
 apiRouter.use(consolidatedRouter);
-apiRouter.use(superAdminOrgRouter);
-apiRouter.use(superAdminPlanRouter);
-apiRouter.use(superAdminSubscriptionRouter);
-apiRouter.use(superAdminLeadRouter);
-apiRouter.use(superAdminStatsRouter);
-apiRouter.use(superAdminNotificationRouter);
+apiRouter.use('/super-admin', superAdminRouter);

@@ -8,8 +8,6 @@ import {
   reactivateOrganizationController,
   deleteOrganizationController,
 } from '@/controllers/super-admin/organization.controller';
-import { authMiddleware } from '@/middlewares/auth';
-import { requireSuperAdmin } from '@/middlewares/orgPermission';
 import { validate } from '@/middlewares/validate';
 
 const superAdminOrgRouter = Router();
@@ -28,41 +26,37 @@ const organizationIdSchema = z.object({
   params: z.object({ id: z.string().uuid() }),
 });
 
-// All routes require authentication and Super Admin role
-superAdminOrgRouter.use(authMiddleware);
-superAdminOrgRouter.use(requireSuperAdmin());
-
 // List organizations
 superAdminOrgRouter.get(
-  '/super-admin/organizations',
+  '/organizations',
   validate({ query: listOrganizationsSchema.shape.query }),
   listOrganizationsController,
 );
 
 // Get organization details
 superAdminOrgRouter.get(
-  '/super-admin/organizations/{id}',
+  '/organizations/:id',
   validate({ params: organizationIdSchema.shape.params }),
   getOrganizationDetailController,
 );
 
 // Suspend organization
 superAdminOrgRouter.post(
-  '/super-admin/organizations/{id}/suspend',
+  '/organizations/:id/suspend',
   validate({ params: organizationIdSchema.shape.params }),
   suspendOrganizationController,
 );
 
 // Reactivate organization
 superAdminOrgRouter.post(
-  '/super-admin/organizations/{id}/reactivate',
+  '/organizations/:id/reactivate',
   validate({ params: organizationIdSchema.shape.params }),
   reactivateOrganizationController,
 );
 
 // Soft delete organization
 superAdminOrgRouter.delete(
-  '/super-admin/organizations/{id}',
+  '/organizations/:id',
   validate({ params: organizationIdSchema.shape.params }),
   deleteOrganizationController,
 );

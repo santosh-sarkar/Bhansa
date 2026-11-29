@@ -8,8 +8,6 @@ import {
   updatePlanController,
   deletePlanController,
 } from '@/controllers/super-admin/plan.controller';
-import { authMiddleware } from '@/middlewares/auth';
-import { requireSuperAdmin } from '@/middlewares/orgPermission';
 import { validate } from '@/middlewares/validate';
 
 const superAdminPlanRouter = Router();
@@ -47,40 +45,36 @@ const updatePlanSchema = z.object({
   }),
 });
 
-// All routes require authentication and Super Admin role
-superAdminPlanRouter.use(authMiddleware);
-superAdminPlanRouter.use(requireSuperAdmin());
-
 // List plans
 superAdminPlanRouter.get(
-  '/super-admin/plans',
+  '/plans',
   listPlansController,
 );
 
 // Get plan by ID
 superAdminPlanRouter.get(
-  '/super-admin/plans/{id}',
+  '/plans/:id',
   validate({ params: planIdSchema.shape.params }),
   getPlanController,
 );
 
 // Create plan
 superAdminPlanRouter.post(
-  '/super-admin/plans',
+  '/plans',
   validate({ body: createPlanSchema.shape.body }),
   createPlanController,
 );
 
 // Update plan
 superAdminPlanRouter.patch(
-  '/super-admin/plans/{id}',
+  '/plans/:id',
   validate({ params: updatePlanSchema.shape.params, body: updatePlanSchema.shape.body }),
   updatePlanController,
 );
 
 // Delete plan
 superAdminPlanRouter.delete(
-  '/super-admin/plans/{id}',
+  '/plans/:id',
   validate({ params: planIdSchema.shape.params }),
   deletePlanController,
 );

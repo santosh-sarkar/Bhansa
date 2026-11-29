@@ -8,8 +8,6 @@ import {
   extendTrialController,
   changePlanController,
 } from '@/controllers/super-admin/subscription.controller';
-import { authMiddleware } from '@/middlewares/auth';
-import { requireSuperAdmin } from '@/middlewares/orgPermission';
 import { validate } from '@/middlewares/validate';
 
 const superAdminSubscriptionRouter = Router();
@@ -43,40 +41,36 @@ const changePlanSchema = z.object({
   }),
 });
 
-// All routes require authentication and Super Admin role
-superAdminSubscriptionRouter.use(authMiddleware);
-superAdminSubscriptionRouter.use(requireSuperAdmin());
-
 // List subscriptions
 superAdminSubscriptionRouter.get(
-  '/super-admin/subscriptions',
+  '/subscriptions',
   listSubscriptionsController,
 );
 
 // Get subscription by ID
 superAdminSubscriptionRouter.get(
-  '/super-admin/subscriptions/{id}',
+  '/subscriptions/:id',
   validate({ params: subscriptionIdSchema.shape.params }),
   getSubscriptionController,
 );
 
 // Update subscription overrides
 superAdminSubscriptionRouter.patch(
-  '/super-admin/subscriptions/{id}/overrides',
+  '/subscriptions/:id/overrides',
   validate({ params: updateOverridesSchema.shape.params, body: updateOverridesSchema.shape.body }),
   updateSubscriptionOverridesController,
 );
 
 // Extend trial
 superAdminSubscriptionRouter.patch(
-  '/super-admin/subscriptions/{id}/extend-trial',
+  '/subscriptions/:id/extend-trial',
   validate({ params: extendTrialSchema.shape.params, body: extendTrialSchema.shape.body }),
   extendTrialController,
 );
 
 // Change plan
 superAdminSubscriptionRouter.patch(
-  '/super-admin/subscriptions/{id}/change-plan',
+  '/subscriptions/:id/change-plan',
   validate({ params: changePlanSchema.shape.params, body: changePlanSchema.shape.body }),
   changePlanController,
 );
