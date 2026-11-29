@@ -40,6 +40,11 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().min(1).default('noreply@localhost'),
   EMAIL_RECIPIENT: optionalString,
 
+  // Platform eSewa for subscription payments
+  ESEWA_PRODUCT_CODE: optionalString,
+  ESEWA_SECRET_KEY: optionalString,
+  ESEWA_TEST_MODE: z.coerce.boolean().default(true),
+
 
   // Seed only.
   SUPER_ADMIN_EMAIL: optionalString,

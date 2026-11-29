@@ -8,7 +8,7 @@ const listSubscriptionPaymentsSchema = z.object({
   query: z.object({
     page: z.coerce.number().int().positive().default(1),
     limit: z.coerce.number().int().positive().max(100).default(20),
-    status: z.enum(['submitted', 'approved', 'rejected']).optional(),
+    status: z.enum(['pending', 'paid', 'failed', 'cancelled']).optional(),
     organization_id: z.string().uuid().optional(),
   }),
 });
@@ -19,10 +19,13 @@ const subscriptionPaymentDetailSchema = z.object({
   subscription_id: z.string().uuid(),
   amount: z.string(),
   reference: z.string(),
-  status: z.string(),
+  status: z.enum(['pending', 'paid', 'failed', 'cancelled']),
   period_months: z.number().int().positive(),
-  reviewed_by: z.string().uuid().nullable(),
-  reviewed_at: z.string().datetime().nullable(),
+  provider: z.string(),
+  transaction_uuid: z.string().uuid().nullable(),
+  provider_ref: z.string().nullable(),
+  raw_callback: z.unknown().nullable(),
+  paid_at: z.string().datetime().nullable(),
   created_at: z.string().datetime(),
   subscription: z.object({
     id: z.string().uuid(),
@@ -36,23 +39,34 @@ const subscriptionPaymentDetailSchema = z.object({
 
 const subscriptionPaymentListItemSchema = z.object({
   id: z.string().uuid(),
-  organization_id: z.string().uuid(),
-  organization_name: z.string().nullable(),
   subscription_id: z.string().uuid(),
   amount: z.string(),
   reference: z.string(),
-  status: z.string(),
+  status: z.enum(['pending', 'paid', 'failed', 'cancelled']),
   period_months: z.number().int().positive(),
-  reviewed_by: z.string().uuid().nullable(),
-  reviewed_at: z.string().datetime().nullable(),
+  provider: z.string(),
+  provider_ref: z.string().nullable(),
+  raw_callback: z.unknown().nullable(),
+  paid_at: z.string().datetime().nullable(),
   created_at: z.string().datetime(),
+});
+
+const initiateSubscriptionEsewaSchema = z.object({
+  body: z.object({
+    period_months: z.number().int().positive().max(12),
+  }),
+});
+
+const subscriptionEsewaInitiateResultSchema = z.object({
+  form_url: z.string().url(),
+  form_fields: z.record(z.string(), z.string()),
 });
 
 registry.registerPath({
   method: 'post',
   path: '/api/v1/subscription/payments',
   tags: ['Subscription', 'Payments'],
-  summary: 'Submit subscription payment reference',
+  summary: 'Submit subscription payment reference (legacy manual fallback)',
   description:
     'Owner submits a payment reference (e.g., bank transfer reference) for subscription renewal. ' +
     'Creates a pending payment that requires Super Admin approval. Requires billing.manage permission.',
@@ -78,6 +92,32 @@ registry.registerPath({
     403: errorResponse('Forbidden or requires billing.manage permission'),
     404: errorResponse('Subscription not found'),
     409: errorResponse('Pending payment already exists'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/subscription/payments/esewa/initiate',
+  tags: ['Subscription', 'Payments'],
+  summary: 'Initiate eSewa payment for subscription renewal',
+  description:
+    'Owner initiates an eSewa payment for subscription renewal. Amount is computed from plan price × months. ' +
+    'Returns signed form fields for eSewa redirect. Requires billing.manage permission.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': { schema: initiateSubscriptionEsewaSchema.shape.body },
+      },
+    },
+  },
+  responses: {
+    200: successResponse('eSewa payment initiated', subscriptionEsewaInitiateResultSchema),
+    400: errorResponse('Validation error or subscription not renewable'),
+    401: errorResponse('Unauthenticated'),
+    403: errorResponse('Forbidden or requires billing.manage permission'),
+    404: errorResponse('Subscription not found'),
+    500: errorResponse('Platform eSewa not configured'),
   },
 });
 

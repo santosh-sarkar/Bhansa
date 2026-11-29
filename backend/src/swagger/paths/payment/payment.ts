@@ -9,8 +9,9 @@ const paymentDetailSchema = z.object({
   outlet_id: z.string().uuid(),
   bill_id: z.string().uuid(),
   invoice_number: z.string().nullable(),
-  method: z.string(),
-  status: z.string(),
+  method: z.enum(['cash', 'card', 'esewa', 'khalti', 'fonepay', 'bank', 'other']),
+  method_note: z.string().nullable(),
+  status: z.enum(['pending', 'succeeded', 'failed', 'refunded']),
   amount: z.string(),
   provider_ref: z.string().nullable(),
   idempotency_key: z.string().nullable(),
@@ -25,7 +26,7 @@ const listPaymentsSchema = z.object({
     page: z.coerce.number().int().positive().default(1),
     limit: z.coerce.number().int().positive().max(100).default(20),
     status: z.enum(['pending', 'succeeded', 'failed', 'refunded']).optional(),
-    method: z.enum(['cash', 'card', 'online']).optional(),
+    method: z.enum(['cash', 'card', 'esewa', 'khalti', 'fonepay', 'bank', 'other']).optional(),
     outlet_id: z.string().uuid().optional(),
     bill_id: z.string().uuid().optional(),
     date_from: z.string().datetime().optional(),
@@ -33,22 +34,34 @@ const listPaymentsSchema = z.object({
   }),
 });
 
+const recordPaymentSchema = z.object({
+  body: z.object({
+    method: z.enum(['cash', 'card', 'esewa', 'khalti', 'fonepay', 'bank', 'other']),
+    reference: z.string().max(128).optional(),
+    note: z.string().max(256).optional(),
+    idempotency_key: z.string().max(64).optional(),
+  }),
+});
+
 registry.registerPath({
   method: 'post',
-  path: '/api/v1/bills/{id}/payment/cash',
+  path: '/api/v1/bills/{billId}/payment',
   tags: ['Payments'],
-  summary: 'Record cash payment for a bill',
+  summary: 'Record payment for a bill (any method)',
   description:
-    'Records a cash payment for a bill. Updates bill status to paid, closes session, frees table, and completes orders. Requires payment.record permission.',
+    'Records a payment for a bill. Amount is always taken from bill total (server-enforced). ' +
+    'Updates bill status to paid, closes session, frees table, and completes orders. ' +
+    'Supports cash, card, eSewa, Khalti, Fonepay, bank transfer, and other methods. ' +
+    'Requires payment.record permission.',
   security: [{ bearerAuth: [] }],
   request: {
-    params: z.object({ id: z.string().uuid() }),
+    params: z.object({ billId: z.string().uuid() }),
     body: {
-      content: { 'application/json': { schema: z.object({ amount: z.string().regex(/^\d+(\.\d{1,2})?$/), idempotency_key: z.string().max(64).optional() }) } },
+      content: { 'application/json': { schema: recordPaymentSchema.shape.body } },
     },
   },
   responses: {
-    200: successResponse('Cash payment recorded', paymentDetailSchema),
+    200: successResponse('Payment recorded', paymentDetailSchema),
     400: errorResponse('Validation error or bill already paid or session has uncompleted orders'),
     401: errorResponse('Unauthenticated'),
     403: errorResponse('Forbidden'),
