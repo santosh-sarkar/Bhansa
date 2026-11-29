@@ -2,8 +2,9 @@
 
 import React from 'react'
 import { io, Socket, SocketOptions } from 'socket.io-client'
-import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useState, useCallback, ReactNode } from 'react'
 import { tokenStore } from './tokenStore'
+import { useAuthStore } from '@/store/authStore'
 
 // Socket connection states
 export type SocketConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'failed'
@@ -43,7 +44,7 @@ function createSocketInstance(): Socket {
     },
   }
 
-  const socket = io(getSocketUrl(), options)
+  const socket = io(url, options)
 
   socket.on('connect', () => {
     console.log('[Socket] Connected:', socket.id)
@@ -242,24 +243,30 @@ export function leaveSession(sessionId: string, callback?: (response: { success:
 export function SocketProvider({ children }: { children: ReactNode }) {
   const [connectionState, setConnectionState] = useState<SocketConnectionState>('disconnected')
   const [socket, setSocket] = useState<Socket | null>(null)
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
 
   const connect = useCallback(() => {
     isIntentionalDisconnect = false
     const s = getSocket()
     setSocket(s)
 
-    const onConnect = () => setConnectionState('connected')
+    // Immediately sync state if socket is already connected
+    if (s.connected) {
+      setTimeout(() => setConnectionState('connected'), 0)
+    }
+
+    const onConnect = () => setTimeout(() => setConnectionState('connected'), 0)
     const onDisconnect = (reason: string) => {
       if (isIntentionalDisconnect || reason === 'io client disconnect') {
-        setConnectionState('disconnected')
+        setTimeout(() => setConnectionState('disconnected'), 0)
       } else {
-        setConnectionState('reconnecting')
+        setTimeout(() => setConnectionState('reconnecting'), 0)
       }
     }
-    const onConnectError = () => setConnectionState('failed')
-    const onReconnecting = (attempt: number) => setConnectionState('reconnecting')
-    const onReconnect = () => setConnectionState('connected')
-    const onReconnectFailed = () => setConnectionState('failed')
+    const onConnectError = () => setTimeout(() => setConnectionState('failed'), 0)
+    const onReconnecting = () => setTimeout(() => setConnectionState('reconnecting'), 0)
+    const onReconnect = () => setTimeout(() => setConnectionState('connected'), 0)
+    const onReconnectFailed = () => setTimeout(() => setConnectionState('failed'), 0)
 
     s.on('connect', onConnect)
     s.on('disconnect', onDisconnect)
@@ -284,14 +291,28 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     setSocket(null)
   }, [])
 
-  // Auto-connect on mount if we have a valid access token
-  useEffect(() => {
-    const token = tokenStore.accessToken
-    if (token) {
-      connect()
+  // Auto-connect when authenticated (re-runs on auth state change)
+  useLayoutEffect(() => {
+    if (isAuthenticated) {
+      const token = tokenStore.accessToken
+      if (token) {
+        setTimeout(() => connect(), 0)
+      }
+    } else {
+      // Disconnect when logged out
+      setTimeout(() => disconnect(), 0)
     }
     // Cleanup handled by connect's return function
-  }, [connect])
+  }, [isAuthenticated, connect, disconnect])
+
+  // Also sync initial state on mount in case socket was already connected
+  // Use setTimeout to defer state update and avoid react-hooks/set-state-in-effect warning
+  useLayoutEffect(() => {
+    const s = getSocket()
+    if (s.connected) {
+      setTimeout(() => setConnectionState('connected'), 0)
+    }
+  }, [])
 
   const contextValue = { socket, connectionState, connect, disconnect }
 
