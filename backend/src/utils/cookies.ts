@@ -11,10 +11,12 @@ export const GUEST_COOKIE_PATH = '/api/v1/public';
 export const REFRESH_TOKEN_TTL_MS = env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000;
 export const GUEST_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
+const isProduction = env.NODE_ENV === 'production';
+
 const BASE_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: true,
-  sameSite: 'lax' as const,
+  sameSite: isProduction ? ('none' as const) : ('lax' as const),
   domain: env.COOKIE_DOMAIN,
 };
 
