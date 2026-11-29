@@ -85,6 +85,7 @@ export async function registerOrganization(input: {
           email: input.email,
           password_hash: passwordHash,
           full_name: input.fullName,
+          last_outlet_id: outlet.id,
         },
       });
 

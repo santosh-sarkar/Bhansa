@@ -17,20 +17,6 @@ const verifyAccessToken = async (token: string): Promise<string> => {
   return payload.sub;
 };
 
-const loadActiveUser = (userId: string) =>
-  prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      email: true,
-      full_name: true,
-      organization_id: true,
-      is_super_admin: true,
-      is_active: true,
-      email_verified_at: true,
-    },
-  });
-
 const loadUserWithRole = async (userId: string, outletId?: string | null) => {
   // First, check if user is superadmin - if so, skip staffAssignments query entirely
   const userBase = await prisma.user.findUnique({
@@ -74,6 +60,7 @@ const loadUserWithRole = async (userId: string, outletId?: string | null) => {
       is_super_admin: true,
       is_active: true,
       email_verified_at: true,
+      last_outlet_id: true,
       staffAssignments: {
         where: outletId ? { outlet_id: outletId } : { outlet_id: null },
         select: {
@@ -88,6 +75,8 @@ const loadUserWithRole = async (userId: string, outletId?: string | null) => {
   if (!user) return null;
 
   const assignment = user.staffAssignments[0];
+  // For org-wide owners, fall back to last_outlet_id (set during registration)
+  const effectiveOutletId = assignment?.outlet_id ?? user.last_outlet_id ?? null;
   return {
     id: user.id,
     email: user.email,
@@ -95,7 +84,7 @@ const loadUserWithRole = async (userId: string, outletId?: string | null) => {
     organization_id: user.organization_id,
     is_super_admin: user.is_super_admin,
     role: assignment?.role?.code ?? 'staff',
-    outletId: assignment?.outlet_id ?? null,
+    outletId: effectiveOutletId,
   };
 };
 
