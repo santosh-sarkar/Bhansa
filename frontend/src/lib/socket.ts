@@ -268,9 +268,6 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     s.on('reconnect', onReconnect)
     s.on('reconnect_failed', onReconnectFailed)
 
-    // DO NOT auto-connect here - AuthProvider or guest hook will call connect/connectGuestSocket
-    // This prevents unwanted connections for unauthenticated users
-
     return () => {
       s.off('connect', onConnect)
       s.off('disconnect', onDisconnect)
@@ -287,7 +284,14 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     setSocket(null)
   }, [])
 
-  // No auto-connect on mount - caller decides when to connect
+  // Auto-connect on mount if we have a valid access token
+  useEffect(() => {
+    const token = tokenStore.accessToken
+    if (token) {
+      connect()
+    }
+    // Cleanup handled by connect's return function
+  }, [connect])
 
   const contextValue = { socket, connectionState, connect, disconnect }
 

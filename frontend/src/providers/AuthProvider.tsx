@@ -4,7 +4,7 @@ import { useAuth } from '@/features/auth/controllers/useAuth'
 import { ReactNode, useEffect, useRef } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { routes } from '@/config/routes'
-import { SocketProvider, connectSocket, disconnectSocket, connectGuestSocket } from '@/lib/socket'
+import { SocketProvider, disconnectSocket, connectGuestSocket } from '@/lib/socket'
 import { tokenStore } from '@/lib/tokenStore'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -14,9 +14,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const wasAuthenticated = useRef(false)
 
   // Manage socket connection based on auth state transitions
+  // SocketProvider auto-connects when tokenStore has a token, so we just handle disconnect
   useEffect(() => {
     if (isAuthenticated) {
-      connectSocket()
       wasAuthenticated.current = true
     } else if (wasAuthenticated.current) {
       // Only disconnect if we were previously authenticated (avoid tearing down guest connection)
