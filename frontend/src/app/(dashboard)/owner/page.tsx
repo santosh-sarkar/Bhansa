@@ -48,7 +48,7 @@ async function fetchRecentOrders(outletId: string): Promise<RecentOrder[]> {
 }
 
 async function fetchLowStock(outletId: string): Promise<LowStockItem[]> {
-  const result = await api.get<{ data: LowStockItem[] }>(`/inventory/low-stock${outletId ? `?outlet_id=${outletId}` : ''}`)
+  const result = await api.get<{ data: LowStockItem[] }>(`/inventory/outlets/${outletId}/stock?is_low=true`)
   if (result.error) throw new Error(result.error.message)
   return result.data?.data ?? []
 }

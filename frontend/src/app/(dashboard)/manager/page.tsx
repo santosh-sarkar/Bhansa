@@ -66,7 +66,7 @@ async function fetchActiveTables(): Promise<{ data: ActiveTable[] }> {
 
 async function fetchLowStock(): Promise<{ data: LowStockItem[] }> {
   const outletId = useAuthStore.getState().getCurrentOutletId()
-  const result = await api.get<{ data: LowStockItem[] }>(`/inventory/low-stock?outlet_id=${outletId}`)
+  const result = await api.get<{ data: LowStockItem[] }>(`/inventory/outlets/${outletId}/stock?is_low=true`)
   if (result.error) throw new Error(result.error.message)
   return result.data!
 }
