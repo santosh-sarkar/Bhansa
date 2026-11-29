@@ -1,18 +1,14 @@
 import type { RequestHandler } from 'express';
-import { Prisma } from '@prisma/client';
 
-import { recordCashPayment, getPaymentById, listPayments } from '@/services/payment/payment.service';
+import { recordPayment, getPaymentById, listPayments, type RecordPaymentInput } from '@/services/payment/payment.service';
 import { sendSuccess, sendPaginated } from '@/utils/response';
 
-export const recordCashPaymentController: RequestHandler = async (req, res, next) => {
+export const recordPaymentController: RequestHandler = async (req, res, next) => {
   try {
-    const { id } = req.params as { id: string };
-    const { amount, idempotency_key } = req.body as {
-      amount: string;
-      idempotency_key?: string;
-    };
+    const { billId } = req.params as { billId: string };
+    const { method, reference, note, idempotency_key } = req.body as RecordPaymentInput;
 
-    const payment = await recordCashPayment(req.user!, id, new Prisma.Decimal(amount), idempotency_key);
+    const payment = await recordPayment(req.user!, billId, { method, reference, note, idempotency_key });
 
     sendSuccess(res, payment);
   } catch (error) {

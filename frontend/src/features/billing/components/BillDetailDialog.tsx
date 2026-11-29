@@ -15,6 +15,13 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@/components/ui/select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -32,10 +39,9 @@ import { formatCurrency, formatDate } from '@/lib/utils'
 import {
   fetchBill,
   fetchBillInvoice,
-  recordCashPayment,
-  initiateEsewaPayment,
+  recordPayment,
 } from '@/features/billing/services/billing.api'
-import { cashPaymentSchema, type CashPaymentForm } from '@/features/billing/schemas'
+import { recordPaymentSchema, type RecordPaymentForm } from '@/features/billing/schemas'
 import { BillStatusBadge } from '@/features/billing/components/status-badge'
 
 interface BillDetailDialogProps {
@@ -47,8 +53,7 @@ export function BillDetailDialog({ billId, onClose }: BillDetailDialogProps) {
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthStore()
 
-  const [cashOpen, setCashOpen] = useState(false)
-  const [esewaLoading, setEsewaLoading] = useState(false)
+  const [paymentOpen, setPaymentOpen] = useState(false)
 
   const { data: bill, isLoading } = useQuery({
     queryKey: ['bill', billId],
@@ -56,57 +61,32 @@ export function BillDetailDialog({ billId, onClose }: BillDetailDialogProps) {
     enabled: !!billId,
   })
 
-  const cashPaymentForm = useForm<CashPaymentForm>({
-    resolver: zodResolver(cashPaymentSchema),
-    defaultValues: { amount: '', idempotencyKey: '' },
+  const paymentForm = useForm<RecordPaymentForm>({
+    resolver: zodResolver(recordPaymentSchema),
+    defaultValues: { method: 'cash', reference: '', note: '', idempotencyKey: '' },
   })
 
-  const cashPaymentMutation = useMutation({
-    mutationFn: (data: CashPaymentForm) =>
-      recordCashPayment(billId, {
-        amount: data.amount,
+  const paymentMutation = useMutation({
+    mutationFn: (data: RecordPaymentForm) =>
+      recordPayment(billId, {
+        method: data.method,
+        reference: data.reference || undefined,
+        note: data.note || undefined,
         idempotency_key: data.idempotencyKey || undefined,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bill', billId] })
       queryClient.invalidateQueries({ queryKey: ['bills'] })
       queryClient.invalidateQueries({ queryKey: ['payments'] })
-      cashPaymentForm.reset()
-      setCashOpen(false)
+      paymentForm.reset({ method: 'cash', reference: '', note: '', idempotencyKey: '' })
+      setPaymentOpen(false)
     },
     onError: (err: Error) => alert(err.message),
   })
 
-  const openCashPaymentDialog = () => {
-    cashPaymentForm.reset({ amount: bill?.total ?? '', idempotencyKey: '' })
-    setCashOpen(true)
-  }
-
-  const handleEsewaPayment = async () => {
-    if (!bill) return
-    setEsewaLoading(true)
-    try {
-      const result = await initiateEsewaPayment(billId, {
-        return_url: `${window.location.origin}/payment/esewa/success`,
-      })
-
-      const form = document.createElement('form')
-      form.method = 'POST'
-      form.action = result.form_url
-      Object.entries(result.form_fields).forEach(([key, value]) => {
-        const input = document.createElement('input')
-        input.type = 'hidden'
-        input.name = key
-        input.value = value
-        form.appendChild(input)
-      })
-      document.body.appendChild(form)
-      form.submit()
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to initiate eSewa payment')
-    } finally {
-      setEsewaLoading(false)
-    }
+  const openPaymentDialog = () => {
+    paymentForm.reset({ method: 'cash', reference: '', note: '', idempotencyKey: '' })
+    setPaymentOpen(true)
   }
 
   const printInvoice = async () => {
@@ -291,20 +271,10 @@ export function BillDetailDialog({ billId, onClose }: BillDetailDialogProps) {
                   Payments
                 </h4>
                 {bill.status === 'open' && hasPermission('payment.record') && (
-                  <div className="flex gap-2">
-                    <Button onClick={openCashPaymentDialog}>
-                      <Coins className="h-4 w-4 mr-2" />
-                      Cash
-                    </Button>
-                    <Button variant="outline" onClick={handleEsewaPayment} disabled={esewaLoading}>
-                      {esewaLoading ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      ) : (
-                        <CreditCard className="h-4 w-4 mr-2" />
-                      )}
-                      eSewa
-                    </Button>
-                  </div>
+                  <Button onClick={openPaymentDialog}>
+                    <Coins className="h-4 w-4 mr-2" />
+                    Record Payment
+                  </Button>
                 )}
               </div>
               {bill.status === 'paid' && (
@@ -315,51 +285,94 @@ export function BillDetailDialog({ billId, onClose }: BillDetailDialogProps) {
         </DialogContent>
       </Dialog>
 
-      {/* Cash Payment Dialog */}
-      <Dialog open={cashOpen} onOpenChange={setCashOpen}>
-        <DialogContent>
+      {/* Record Payment Dialog */}
+      <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
+        <DialogContent className="sm:max-w-md">
           <form
-            onSubmit={cashPaymentForm.handleSubmit((data) => cashPaymentMutation.mutate(data))}
+            onSubmit={paymentForm.handleSubmit((data) => paymentMutation.mutate(data))}
             className="space-y-4"
           >
             <DialogHeader>
-              <DialogTitle>Record Cash Payment</DialogTitle>
+              <DialogTitle>Record Payment</DialogTitle>
               <DialogDescription>
-                Record cash payment for this bill. Bill total: {formatCurrency(bill.total)}
+                Record payment for this bill. Bill total: {formatCurrency(bill.total)}
               </DialogDescription>
             </DialogHeader>
 
             <div>
-              <Label htmlFor="cash-amount">Amount *</Label>
-              <Input
-                id="cash-amount"
-                type="number"
-                step="0.01"
-                {...cashPaymentForm.register('amount')}
-                placeholder={formatCurrency(bill.total)}
-              />
-              {cashPaymentForm.formState.errors.amount && (
-                <p className="text-sm text-destructive">
-                  {cashPaymentForm.formState.errors.amount.message}
+              <Label htmlFor="payment-method">Payment Method *</Label>
+              <Select
+                value={paymentForm.watch('method')}
+                onValueChange={(value) => paymentForm.setValue('method', value as any)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select payment method" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">Cash</SelectItem>
+                  <SelectItem value="card">Card</SelectItem>
+                  <SelectItem value="esewa">eSewa</SelectItem>
+                  <SelectItem value="khalti">Khalti</SelectItem>
+                  <SelectItem value="fonepay">Fonepay</SelectItem>
+                  <SelectItem value="bank">Bank Transfer</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+              {paymentForm.formState.errors.method && (
+                <p className="text-sm text-destructive mt-1">
+                  {paymentForm.formState.errors.method.message}
                 </p>
               )}
             </div>
 
             <div>
-              <Label htmlFor="cash-idempotency-key">Idempotency Key (optional)</Label>
+              <Label htmlFor="payment-reference">Reference (optional)</Label>
               <Input
-                id="cash-idempotency-key"
-                {...cashPaymentForm.register('idempotencyKey')}
+                id="payment-reference"
+                {...paymentForm.register('reference')}
+                placeholder="Transaction ID, reference number, etc."
+              />
+              {paymentForm.formState.errors.reference && (
+                <p className="text-sm text-destructive mt-1">
+                  {paymentForm.formState.errors.reference.message}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="payment-note">Note (optional)</Label>
+              <Input
+                id="payment-note"
+                {...paymentForm.register('note')}
+                placeholder="Additional notes about this payment"
+              />
+              {paymentForm.formState.errors.note && (
+                <p className="text-sm text-destructive mt-1">
+                  {paymentForm.formState.errors.note.message}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <Label htmlFor="payment-idempotency-key">Idempotency Key (optional)</Label>
+              <Input
+                id="payment-idempotency-key"
+                {...paymentForm.register('idempotencyKey')}
                 placeholder="Unique key to prevent duplicate payments"
               />
+              {paymentForm.formState.errors.idempotencyKey && (
+                <p className="text-sm text-destructive mt-1">
+                  {paymentForm.formState.errors.idempotencyKey.message}
+                </p>
+              )}
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCashOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setPaymentOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={cashPaymentMutation.isPending}>
-                {cashPaymentMutation.isPending ? (
+              <Button type="submit" disabled={paymentMutation.isPending}>
+                {paymentMutation.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
                 ) : (
                   <Coins className="h-4 w-4 mr-2" />

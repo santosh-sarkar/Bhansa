@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { Prisma, PaymentMethod } from '@prisma/client';
 
 import { AppError } from '@/errors/AppError';
 import { prisma } from '@/lib/prisma';
@@ -16,6 +16,7 @@ export interface PaymentDetail {
   outlet_id: string;
   bill_id: string;
   method: string;
+  method_note: string | null;
   status: string;
   amount: string;
   provider_ref: string | null;
@@ -26,15 +27,22 @@ export interface PaymentDetail {
   recorded_by: string | null;
 }
 
+export interface RecordPaymentInput {
+  method: string;
+  reference?: string;
+  note?: string;
+  idempotency_key?: string;
+}
+
 /**
- * Records a cash payment for a bill.
+ * Records a payment for a bill (any method: cash, card, eSewa, Khalti, Fonepay, bank, other).
+ * Amount is always taken from bill.total (server-enforced).
  * Updates bill status to paid, closes session, frees table, completes orders.
  */
-export async function recordCashPayment(
+export async function recordPayment(
   actor: StaffActor,
   billId: string,
-  amount: Prisma.Decimal,
-  idempotencyKey?: string,
+  input: RecordPaymentInput,
 ): Promise<PaymentDetail> {
   if (!actor.organization_id) {
     throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
@@ -82,25 +90,20 @@ export async function recordCashPayment(
     throw new AppError('VALIDATION_ERROR', 'Bill already paid', 400);
   }
 
-  // Validate amount matches bill total
-  if (amount.lessThan(bill.total) || amount.greaterThan(bill.total)) {
-    throw new AppError('VALIDATION_ERROR', `Payment amount must equal bill total (${formatDecimal(bill.total)})`, 400);
-  }
-
   // Check if session has unpaid orders (orders that aren't completed/cancelled)
   if (bill.session && bill.session.orders.length > 0) {
     throw new AppError('VALIDATION_ERROR', 'Cannot record payment while session has uncompleted orders', 400);
   }
 
   // Generate transaction UUID for idempotency
-  const transactionUuid = idempotencyKey || generateSecureToken();
+  const transactionUuid = input.idempotency_key || generateSecureToken();
 
   // Create payment record and update bill/session/table in a transaction
   const payment = await prisma.$transaction(async (tx) => {
     // Check idempotency key
-    if (idempotencyKey) {
+    if (input.idempotency_key) {
       const existingPayment = await tx.payment.findUnique({
-        where: { idempotency_key: idempotencyKey },
+        where: { idempotency_key: input.idempotency_key },
       });
       if (existingPayment) {
         throw new AppError('CONFLICT', 'Payment with this idempotency key already exists', 409);
@@ -112,11 +115,13 @@ export async function recordCashPayment(
       data: {
         outlet_id: bill.outlet_id,
         bill_id: bill.id,
-        method: 'cash',
+        method: input.method as PaymentMethod,
+        method_note: input.note ?? null,
         status: 'succeeded',
-        amount: amount,
+        amount: bill.total, // Always use bill total
         transaction_uuid: transactionUuid,
-        idempotency_key: idempotencyKey ?? null,
+        idempotency_key: input.idempotency_key ?? null,
+        provider_ref: input.reference ?? null,
         recorded_by: actor.id,
         verified_at: new Date(),
       },
@@ -168,8 +173,9 @@ export async function recordCashPayment(
     emitToOutletManagers(io, bill.session.table.outlet_id, 'payment:recorded', {
       billId: bill.id,
       invoiceNumber: bill.invoice_number,
-      amount: formatDecimal(amount),
-      method: 'cash',
+      amount: formatDecimal(bill.total),
+      method: input.method,
+      reference: input.reference,
     });
 
     emitToOutletManagers(io, bill.session.table.outlet_id, 'session:closed', {
@@ -188,6 +194,7 @@ export async function recordCashPayment(
     outlet_id: payment.outlet_id,
     bill_id: payment.bill_id,
     method: payment.method,
+    method_note: payment.method_note,
     status: payment.status,
     amount: formatDecimal(payment.amount),
     provider_ref: payment.provider_ref,
@@ -242,6 +249,7 @@ export async function getPaymentById(actor: StaffActor, paymentId: string): Prom
     outlet_id: payment.outlet_id,
     bill_id: payment.bill_id,
     method: payment.method,
+    method_note: payment.method_note,
     status: payment.status,
     amount: formatDecimal(payment.amount),
     provider_ref: payment.provider_ref,
@@ -284,7 +292,7 @@ export async function listPayments(
   }
 
   if (filters.method) {
-    where.method = filters.method as 'cash' | 'card' | 'online';
+    where.method = filters.method as 'cash' | 'card' | 'esewa' | 'khalti' | 'fonepay' | 'bank' | 'other';
   }
 
   if (filters.outlet_id) {
@@ -332,6 +340,7 @@ export async function listPayments(
       bill_id: payment.bill_id,
       invoice_number: payment.bill?.invoice_number ?? null,
       method: payment.method,
+      method_note: payment.method_note,
       status: payment.status,
       amount: formatDecimal(payment.amount),
       provider_ref: payment.provider_ref,

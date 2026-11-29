@@ -69,46 +69,30 @@ export async function submitCustomPlanRequest(data: CustomPlanRequestInput): Pro
   return unwrap(api.post<SuccessEnvelope<CustomPlanRequestResponse>>('/subscription/custom-plan-request', data))
 }
 
-export interface SubscriptionPaymentInput {
-  outlet_id: string
-  amount: number
-  currency: string
-  payment_method: string
-  reference: string
-  paid_at: string
+export interface SubscriptionEsewaInitiateInput {
+  period_months: number
 }
 
-export interface SubscriptionPaymentResponse {
-  id: string
-  subscription_id: string
-  outlet_id: string
-  amount: string
-  currency: string
-  payment_method: string
-  reference: string
-  paid_at: string
-  status: 'pending' | 'approved' | 'rejected'
-  reviewed_by: string | null
-  reviewed_at: string | null
-  created_at: string
+export interface SubscriptionEsewaInitiateResult {
+  form_url: string
+  form_fields: Record<string, string>
 }
 
-export async function submitSubscriptionPayment(data: SubscriptionPaymentInput): Promise<SubscriptionPaymentResponse> {
-  return unwrap(api.post<SuccessEnvelope<SubscriptionPaymentResponse>>('/subscription/payments', data))
+export async function initiateSubscriptionEsewa(data: SubscriptionEsewaInitiateInput): Promise<SubscriptionEsewaInitiateResult> {
+  return unwrap(api.post<SuccessEnvelope<SubscriptionEsewaInitiateResult>>('/subscription/payments/esewa/initiate', data))
 }
 
 export interface SubscriptionPaymentListResponse {
   id: string
   subscription_id: string
-  outlet_id: string
   amount: string
-  currency: string
-  payment_method: string
   reference: string
-  paid_at: string
-  status: 'pending' | 'approved' | 'rejected'
-  reviewed_by: string | null
-  reviewed_at: string | null
+  status: 'pending' | 'paid' | 'failed' | 'cancelled'
+  period_months: number
+  provider: string
+  provider_ref: string | null
+  raw_callback: unknown | null
+  paid_at: string | null
   created_at: string
 }
 

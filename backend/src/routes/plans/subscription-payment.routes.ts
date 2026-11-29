@@ -6,6 +6,7 @@ import {
   reviewSubscriptionPaymentController,
   getSubscriptionPaymentController,
   listSubscriptionPaymentsController,
+  initiateSubscriptionEsewaController,
 } from '@/controllers/plans/subscription-payment.controller';
 import { authMiddleware } from '@/middlewares/auth';
 import { requireOrgPermission, requireSuperAdmin } from '@/middlewares/orgPermission';
@@ -20,6 +21,12 @@ const submitSubscriptionPaymentSchema = z.object({
     amount: z.string().regex(/^\d+(\.\d{1,2})?$/),
     reference: z.string().min(1).max(128),
     period_months: z.coerce.number().int().positive().default(1),
+  }),
+});
+
+const initiateSubscriptionEsewaSchema = z.object({
+  body: z.object({
+    period_months: z.coerce.number().int().positive().max(12),
   }),
 });
 
@@ -54,9 +61,17 @@ subscriptionPaymentRouter.post(
   submitSubscriptionPaymentController,
 );
 
+// Owner initiates eSewa payment for subscription - requires billing.manage permission
+subscriptionPaymentRouter.post(
+  '/subscription/payments/esewa/initiate',
+  requireOrgPermission('billing.manage'),
+  validate({ body: initiateSubscriptionEsewaSchema.shape.body }),
+  initiateSubscriptionEsewaController,
+);
+
 // Super Admin reviews payment - requires Super Admin role
 subscriptionPaymentRouter.post(
-  '/subscription/payments/{id}/review',
+  '/subscription/payments/:id/review',
   requireSuperAdmin(),
   validate({ params: reviewSubscriptionPaymentSchema.shape.params, body: reviewSubscriptionPaymentSchema.shape.body }),
   reviewSubscriptionPaymentController,
@@ -64,7 +79,7 @@ subscriptionPaymentRouter.post(
 
 // Get payment by ID - requires billing.manage permission
 subscriptionPaymentRouter.get(
-  '/subscription/payments/{id}',
+  '/subscription/payments/:id',
   requireOrgPermission('billing.manage'),
   validate({ params: subscriptionPaymentIdSchema.shape.params }),
   getSubscriptionPaymentController,

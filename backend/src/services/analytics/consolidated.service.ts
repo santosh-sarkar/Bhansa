@@ -30,7 +30,7 @@ export interface ConsolidatedSummary {
     succeeded: number;
     failed: number;
     pending: number;
-    by_method: { cash: string; online: string; card: string };
+    by_method: { cash: string; card: string; esewa: string; khalti: string; fonepay: string; bank: string; other: string };
     by_outlet: Array<{ outlet_id: string; outlet_name: string; total: string; succeeded: string }>;
   };
   inventory: {
@@ -173,9 +173,9 @@ export async function getConsolidatedAnalytics(
   });
 
   const paymentsByOutlet = new Map<string, { total: number; succeeded: number; amount: number }>();
-  const paymentMethods = { cash: 0, online: 0, card: 0 };
+  const paymentMethods = { cash: 0, card: 0, esewa: 0, khalti: 0, fonepay: 0, bank: 0, other: 0 };
   for (const p of allPayments) {
-    paymentMethods[p.method] += Number(p.amount);
+    paymentMethods[p.method as keyof typeof paymentMethods] += Number(p.amount);
     const existing = paymentsByOutlet.get(p.outlet_id) || { total: 0, succeeded: 0, amount: 0 };
     existing.total += 1;
     existing.amount += Number(p.amount);
@@ -295,8 +295,12 @@ export async function getConsolidatedAnalytics(
       pending: totalPending,
       by_method: {
         cash: paymentMethods.cash.toFixed(2),
-        online: paymentMethods.online.toFixed(2),
         card: paymentMethods.card.toFixed(2),
+        esewa: paymentMethods.esewa.toFixed(2),
+        khalti: paymentMethods.khalti.toFixed(2),
+        fonepay: paymentMethods.fonepay.toFixed(2),
+        bank: paymentMethods.bank.toFixed(2),
+        other: paymentMethods.other.toFixed(2),
       },
       by_outlet: paymentsByOutletArr,
     },
@@ -320,7 +324,7 @@ function getEmptyConsolidatedSummary(filters: { date_from?: Date; date_to?: Date
     revenue: { total: '0.00', by_outlet: [] },
     orders: { total: 0, completed: 0, cancelled: 0, average_order_value: '0.00', by_outlet: [] },
     items: { total_sold: 0, top_items_overall: [], top_items_by_outlet: [] },
-    payments: { total: 0, succeeded: 0, failed: 0, pending: 0, by_method: { cash: '0.00', online: '0.00', card: '0.00' }, by_outlet: [] },
+    payments: { total: 0, succeeded: 0, failed: 0, pending: 0, by_method: { cash: '0.00', card: '0.00', esewa: '0.00', khalti: '0.00', fonepay: '0.00', bank: '0.00', other: '0.00' }, by_outlet: [] },
     inventory: { total_ingredients: 0, low_stock_outlets: 0, wastage_cost: '0.00', wastage_count: 0, by_outlet: [] },
   };
 }

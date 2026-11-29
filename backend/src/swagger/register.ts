@@ -34,8 +34,6 @@ import '@/swagger/paths/super-admin/stats';
 import '@/swagger/paths/super-admin/plan';
 import '@/swagger/paths/super-admin/organization';
 import '@/swagger/paths/super-admin/lead';
-import '@/swagger/paths/payment/esewa-initiate';
-import '@/swagger/paths/payment/esewa-settings';
 import '@/swagger/paths/payment/payment';
 
 export function registerPaths(): void {

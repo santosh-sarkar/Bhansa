@@ -35,7 +35,7 @@ inventoryReportRouter.use(authMiddleware);
 
 // Outlet inventory report - requires analytics.view permission
 inventoryReportRouter.get(
-  '/analytics/inventory/{outletId}',
+  '/analytics/inventory/:outletId',
   requireOrgPermission('analytics.view'),
   validate({ params: outletIdSchema.shape.params, query: inventoryFiltersSchemaWithOutlet.shape.query }),
   getInventoryReportController,

@@ -19,32 +19,12 @@ import {
 
 const outletStockRouter = Router({ mergeParams: true });
 
-// Debug middleware
-outletStockRouter.use((req, res, next) => {
-  console.log(
-    '[DEBUG] outletStockRouter hit:',
-    req.method,
-    req.path,
-    'params:',
-    req.params,
-    'baseUrl:',
-    req.baseUrl,
-    'originalUrl:',
-    req.originalUrl,
-  );
-  next();
-});
-
 // All routes require authentication
 outletStockRouter.use(authMiddleware);
 
 // List outlet stock - requires inventory.view permission
 outletStockRouter.get(
-  '/outlets/{outletId}/stock',
-  (req, res, next) => {
-    console.log('[DEBUG] Route handler reached, params:', req.params);
-    next();
-  },
+  '/outlets/:outletId/stock',
   requireOrgPermission('inventory.view'),
   validate({ query: listOutletStockSchema.shape.query }),
   listOutletStockController,
@@ -52,7 +32,7 @@ outletStockRouter.get(
 
 // Get outlet stock detail - requires inventory.view permission
 outletStockRouter.get(
-  '/outlets/{outletId}/stock/{ingredientId}',
+  '/outlets/:outletId/stock/:ingredientId',
   requireOrgPermission('inventory.view'),
   validate({ params: outletStockIdSchema.shape.params }),
   getOutletStockController,
@@ -60,7 +40,7 @@ outletStockRouter.get(
 
 // Update low threshold - requires inventory.manage permission
 outletStockRouter.patch(
-  '/outlets/{outletId}/stock/{ingredientId}',
+  '/outlets/:outletId/stock/:ingredientId',
   requireOrgPermission('inventory.manage'),
   validate({ params: outletStockIdSchema.shape.params, body: updateOutletStockSchema.shape.body }),
   updateLowThresholdController,
@@ -68,7 +48,7 @@ outletStockRouter.patch(
 
 // Bulk update low thresholds - requires inventory.manage permission
 outletStockRouter.put(
-  '/outlets/{outletId}/stock/low-thresholds',
+  '/outlets/:outletId/stock/low-thresholds',
   requireOrgPermission('inventory.manage'),
   validate({
     params: z.object({ outletId: z.string().uuid() }),

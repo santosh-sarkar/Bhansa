@@ -10,8 +10,12 @@ export interface AnalyticsSummary {
   revenue: {
     total: string;
     cash: string;
-    online: string;
     card: string;
+    esewa: string;
+    khalti: string;
+    fonepay: string;
+    bank: string;
+    other: string;
   };
   orders: {
     total: number;
@@ -106,11 +110,16 @@ export async function getAnalyticsSummary(
       const amount = Number(p.amount);
       acc.total += amount;
       if (p.method === 'cash') acc.cash += amount;
-      else if (p.method === 'online') acc.online += amount;
       else if (p.method === 'card') acc.card += amount;
+      else if (p.method === 'esewa') acc.esewa += amount;
+      else if (p.method === 'khalti') acc.khalti += amount;
+      else if (p.method === 'fonepay') acc.fonepay += amount;
+      else if (p.method === 'bank') acc.bank += amount;
+      else if (p.method === 'other') acc.other += amount;
+      else acc.other += amount;
       return acc;
     },
-    { total: 0, cash: 0, online: 0, card: 0 },
+    { total: 0, cash: 0, card: 0, esewa: 0, khalti: 0, fonepay: 0, bank: 0, other: 0 },
   );
 
   // Get orders
@@ -210,8 +219,12 @@ export async function getAnalyticsSummary(
     revenue: {
       total: revenueByMethod.total.toFixed(2),
       cash: revenueByMethod.cash.toFixed(2),
-      online: revenueByMethod.online.toFixed(2),
       card: revenueByMethod.card.toFixed(2),
+      esewa: revenueByMethod.esewa.toFixed(2),
+      khalti: revenueByMethod.khalti.toFixed(2),
+      fonepay: revenueByMethod.fonepay.toFixed(2),
+      bank: revenueByMethod.bank.toFixed(2),
+      other: revenueByMethod.other.toFixed(2),
     },
     orders: {
       total: orderStats.total,
@@ -491,7 +504,7 @@ function getEmptySummary(filters: { date_from?: Date; date_to?: Date; outlet_id?
       from: filters.date_from ?? new Date(),
       to: filters.date_to ?? new Date(),
     },
-    revenue: { total: '0.00', cash: '0.00', online: '0.00', card: '0.00' },
+    revenue: { total: '0.00', cash: '0.00', card: '0.00', esewa: '0.00', khalti: '0.00', fonepay: '0.00', bank: '0.00', other: '0.00' },
     orders: { total: 0, completed: 0, cancelled: 0, average_order_value: '0.00' },
     items: { total_sold: 0, top_items: [] },
     payments: { total: 0, succeeded: 0, failed: 0, pending: 0 },

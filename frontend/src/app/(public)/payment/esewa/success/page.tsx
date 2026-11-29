@@ -1,11 +1,11 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { CheckCircle, Loader2, ArrowLeft, AlertCircle } from 'lucide-react'
-import { verifyEsewaPayment, type EsewaVerifyResponse } from '@/features/billing/services/billing.api'
+import { Suspense } from 'react'
 
 function VerifyingFallback() {
   return (
@@ -15,8 +15,8 @@ function VerifyingFallback() {
           <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-6">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
           </div>
-          <h2 className="text-xl font-bold mb-2">Verifying Payment</h2>
-          <p className="text-muted-foreground">Please wait while we verify your eSewa payment...</p>
+          <h2 className="text-xl font-bold mb-2">Processing Payment</h2>
+          <p className="text-muted-foreground">Please wait while we process your payment...</p>
         </CardContent>
       </Card>
     </div>
@@ -28,57 +28,34 @@ function EsewaSuccessContent() {
   const router = useRouter()
 
   const [status, setStatus] = useState<'verifying' | 'success' | 'failed'>('verifying')
-  const [paymentInfo, setPaymentInfo] = useState<EsewaVerifyResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    const verifyPayment = async () => {
-      // eSewa redirects to the success URL with a base64-encoded JSON `data`
-      // parameter. Fall back to plain query params for compatibility.
-      const encoded = searchParams.get('data')
-      let callback: Record<string, string> = {}
-      if (encoded) {
-        try {
-          callback = JSON.parse(atob(encoded)) as Record<string, string>
-        } catch {
-          setStatus('failed')
-          setError('Invalid eSewa callback payload')
-          return
-        }
-      }
-
-      const data = {
-        transaction_uuid: callback.transaction_uuid ?? searchParams.get('transaction_uuid') ?? '',
-        status: callback.status ?? searchParams.get('status') ?? '',
-        total_amount: callback.total_amount ?? searchParams.get('total_amount') ?? '',
-        ref_id: callback.ref_id ?? searchParams.get('ref_id') ?? undefined,
-        signed_field_names:
-          callback.signed_field_names ?? searchParams.get('signed_field_names') ?? '',
-        signature: callback.signature ?? searchParams.get('signature') ?? '',
-      }
-
-      if (!data.transaction_uuid || !data.status || !data.total_amount || !data.signed_field_names || !data.signature) {
-        setStatus('failed')
-        setError('Invalid eSewa callback parameters')
-        return
-      }
-
+    // For Phase 2, we don't verify eSewa here (outlet eSewa removed).
+    // In Phase 3, this will be repurposed for subscription eSewa verification.
+    // For now, just show success if eSewa redirected here.
+    const encoded = searchParams.get('data')
+    const callbackStatus = searchParams.get('status')
+    
+    if (encoded) {
       try {
-        const result = await verifyEsewaPayment(data)
-        setPaymentInfo(result)
-        if (result.status === 'succeeded') {
+        const callback = JSON.parse(atob(encoded)) as Record<string, string>
+        if (callback.status === 'COMPLETE' || callbackStatus === 'COMPLETE' || callbackStatus === 'SUCCESS') {
           setStatus('success')
         } else {
           setStatus('failed')
           setError('Payment was not successful')
         }
-      } catch (err) {
+      } catch {
         setStatus('failed')
-        setError(err instanceof Error ? err.message : 'Payment verification failed')
+        setError('Invalid payment callback')
       }
+    } else if (callbackStatus === 'COMPLETE' || callbackStatus === 'SUCCESS') {
+      setStatus('success')
+    } else {
+      setStatus('failed')
+      setError('Payment verification not available')
     }
-
-    verifyPayment()
   }, [searchParams])
 
   if (status === 'verifying') {
@@ -95,15 +72,6 @@ function EsewaSuccessContent() {
             </div>
             <h2 className="text-2xl font-bold mb-2">Payment Successful!</h2>
             <p className="text-muted-foreground mb-6">Your payment has been processed successfully.</p>
-
-            {paymentInfo && (
-              <div className="mb-6 p-4 bg-muted rounded-lg text-left">
-                <p className="text-sm text-muted-foreground mb-1">Transaction ID</p>
-                <p className="font-mono text-base">{paymentInfo.payment_id}</p>
-                <p className="text-sm text-muted-foreground mt-2 mb-1">Amount Paid</p>
-                <p className="font-bold text-lg">{paymentInfo.amount}</p>
-              </div>
-            )}
 
             <div className="flex flex-col sm:flex-row gap-3">
               <Button className="flex-1" onClick={() => router.push('/')}>

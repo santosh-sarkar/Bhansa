@@ -241,78 +241,15 @@ export async function recordCashPayment(billId: string, data: RecordCashPaymentI
   return unwrap(api.post<SuccessEnvelope<Payment>>(`/bills/${billId}/payment/cash`, data))
 }
 
-// ===== eSewa settings =====
-
-export interface EsewaSettings {
-  outlet_id: string
-  provider: string
-  product_code: string
-  secret_key_encrypted: string
-  is_test_mode: boolean
-  is_enabled: boolean
-  updated_at: string
+export interface RecordPaymentInput {
+  method: 'cash' | 'card' | 'esewa' | 'khalti' | 'fonepay' | 'bank' | 'other'
+  reference?: string
+  note?: string
+  idempotency_key?: string
 }
 
-export interface EsewaSettingsInput {
-  product_code: string
-  secret_key: string
-  is_test_mode?: boolean
-  is_enabled?: boolean
+export async function recordPayment(billId: string, data: RecordPaymentInput): Promise<Payment> {
+  return unwrap(api.post<SuccessEnvelope<Payment>>(`/bills/${billId}/payment`, data))
 }
 
-export async function fetchEsewaSettings(outletId: string): Promise<EsewaSettings> {
-  return unwrap(api.get<SuccessEnvelope<EsewaSettings>>(`/outlets/${outletId}/esewa-settings`))
-}
 
-export async function upsertEsewaSettings(outletId: string, data: EsewaSettingsInput): Promise<EsewaSettings> {
-  return unwrap(api.put<SuccessEnvelope<EsewaSettings>>(`/outlets/${outletId}/esewa-settings`, data))
-}
-
-export async function deleteEsewaSettings(outletId: string): Promise<void> {
-  const result = await api.delete<SuccessEnvelope<{ success: boolean }>>(`/outlets/${outletId}/esewa-settings`)
-  if (result.error) throw new Error(result.error.message)
-}
-
-// ===== eSewa payments =====
-
-export interface EsewaInitiateInput {
-  return_url: string
-}
-
-export interface EsewaInitiateResult {
-  payment_id: string
-  transaction_uuid: string
-  form_url: string
-  form_fields: Record<string, string>
-}
-
-export interface EsewaVerifyInput {
-  transaction_uuid: string
-  status: string
-  total_amount: string
-  ref_id?: string
-  signed_field_names: string
-  signature: string
-}
-
-export interface EsewaVerifyResponse {
-  payment_id: string
-  status: 'succeeded' | 'failed'
-  amount: string
-}
-
-export async function initiateEsewaPayment(
-  billId: string,
-  data: EsewaInitiateInput
-): Promise<EsewaInitiateResult> {
-  return unwrap(
-    api.post<SuccessEnvelope<EsewaInitiateResult>>(`/bills/${billId}/payment/esewa/initiate`, data)
-  )
-}
-
-// Called by the eSewa callback (public endpoint, no auth).
-export async function verifyEsewaPayment(data: EsewaVerifyInput): Promise<EsewaVerifyResponse> {
-  return unwrap(
-    api.post<SuccessEnvelope<EsewaVerifyResponse>>('/public/payments/esewa/verify', data)
-  )
-}

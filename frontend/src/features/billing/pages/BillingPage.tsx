@@ -71,9 +71,6 @@ import {
   fetchOpenSessions,
   generateBill,
   fetchPayments,
-  fetchEsewaSettings,
-  upsertEsewaSettings,
-  deleteEsewaSettings,
   type BillStatus,
   type PaymentStatus,
   type PaymentMethod,
@@ -87,8 +84,6 @@ import {
 import {
   generateBillSchema,
   type GenerateBillForm,
-  esewaSettingsSchema,
-  type EsewaSettingsForm,
 } from '@/features/billing/schemas'
 import { formatCurrency, formatDate } from '@/lib/utils'
 
@@ -590,277 +585,6 @@ function PaymentsTab() {
   )
 }
 
-// ===== eSewa Settings Tab =====
-
-function EsewaSettingsTab() {
-  const queryClient = useQueryClient()
-  const { hasPermission, getCurrentOutletId } = useAuthStore()
-  const outletId = getCurrentOutletId()
-
-  const [isEditing, setIsEditing] = useState(false)
-
-  const {
-    data: settings,
-    isLoading,
-    isError,
-  } = useQuery({
-    queryKey: ['esewa-settings', outletId],
-    queryFn: () => fetchEsewaSettings(outletId!),
-    enabled: !!outletId,
-    retry: false,
-  })
-
-  const form = useForm<EsewaSettingsForm>({
-    resolver: zodResolver(esewaSettingsSchema),
-    defaultValues: {
-      productCode: '',
-      secretKey: '',
-      isTestMode: true,
-      isEnabled: false,
-    },
-  })
-
-  const upsertMutation = useMutation({
-    mutationFn: (data: EsewaSettingsForm) =>
-      upsertEsewaSettings(outletId!, {
-        product_code: data.productCode,
-        secret_key: data.secretKey,
-        is_test_mode: data.isTestMode,
-        is_enabled: data.isEnabled,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['esewa-settings'] })
-      setIsEditing(false)
-      form.reset()
-    },
-    onError: (err: Error) => alert(err.message),
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: () => deleteEsewaSettings(outletId!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['esewa-settings'] })
-      setIsEditing(false)
-    },
-    onError: (err: Error) => alert(err.message),
-  })
-
-  const handleSubmit = (data: EsewaSettingsForm) => upsertMutation.mutate(data)
-
-  const openEdit = () => {
-    form.reset({
-      productCode: settings?.product_code ?? '',
-      secretKey: '',
-      isTestMode: settings?.is_test_mode ?? true,
-      isEnabled: settings?.is_enabled ?? false,
-    })
-    setIsEditing(true)
-  }
-
-  const handleDelete = () => {
-    if (confirm('Are you sure you want to delete eSewa settings?')) {
-      deleteMutation.mutate()
-    }
-  }
-
-  if (!outletId) {
-    return (
-      <Alert>
-        <AlertDescription>
-          No outlet selected. Please select an outlet from the header.
-        </AlertDescription>
-      </Alert>
-    )
-  }
-
-  return (
-    <div className="space-y-4">
-      <h2 className="text-xl font-bold flex items-center gap-2">
-        <Settings className="h-5 w-5" />
-        eSewa Settings
-      </h2>
-
-      {isLoading ? (
-        <Card>
-          <CardContent>
-            <div className="space-y-3">
-              {[...Array(3)].map((_, i) => (
-                <Skeleton key={i} className="h-12" />
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      ) : isError || !settings ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>eSewa Not Configured</CardTitle>
-            <CardDescription>
-              Configure eSewa settings to enable online payments for this outlet.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {hasPermission('billing.manage') ? (
-              <Button onClick={openEdit} disabled={upsertMutation.isPending}>
-                <Plus className="h-4 w-4 mr-2" />
-                Configure eSewa
-              </Button>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                You do not have permission to configure eSewa.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle>eSewa Configuration</CardTitle>
-                <CardDescription>
-                  Product Code: {settings.product_code} • Mode:{' '}
-                  {settings.is_test_mode ? 'Test' : 'Live'} • Status:{' '}
-                  {settings.is_enabled ? 'Enabled' : 'Disabled'}
-                </CardDescription>
-              </div>
-              {hasPermission('billing.manage') && (
-                <div className="flex gap-2">
-                  <Button variant="outline" onClick={openEdit} disabled={upsertMutation.isPending}>
-                    <Edit className="h-4 w-4 mr-2" />
-                    Edit
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    onClick={handleDelete}
-                    disabled={deleteMutation.isPending}
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Delete
-                  </Button>
-                </div>
-              )}
-            </CardHeader>
-            <CardContent>
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <dt className="text-sm text-muted-foreground">Provider</dt>
-                  <dd className="font-medium capitalize">{settings.provider}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted-foreground">Product Code</dt>
-                  <dd className="font-mono">{settings.product_code}</dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted-foreground">Mode</dt>
-                  <dd>
-                    <Badge variant={settings.is_test_mode ? 'secondary' : 'default'}>
-                      {settings.is_test_mode ? 'Test' : 'Live'}
-                    </Badge>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted-foreground">Status</dt>
-                  <dd>
-                    <Badge variant={settings.is_enabled ? 'default' : 'secondary'}>
-                      {settings.is_enabled ? 'Enabled' : 'Disabled'}
-                    </Badge>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted-foreground">Last Updated</dt>
-                  <dd className="font-mono text-sm">{formatDate(settings.updated_at)}</dd>
-                </div>
-              </dl>
-            </CardContent>
-          </Card>
-
-          {/* Edit Form */}
-          {isEditing && (
-            <Card>
-              <CardHeader>
-                <CardTitle>{settings ? 'Edit' : 'Create'} eSewa Settings</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-                  <div>
-                    <Label htmlFor="productCode">Product Code *</Label>
-                    <Input
-                      id="productCode"
-                      {...form.register('productCode')}
-                      placeholder="EPAYTEST or your product code"
-                    />
-                    {form.formState.errors.productCode && (
-                      <p className="text-sm text-destructive">
-                        {form.formState.errors.productCode.message}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <Label htmlFor="secretKey">Secret Key *</Label>
-                    <Input
-                      id="secretKey"
-                      type="password"
-                      {...form.register('secretKey')}
-                      placeholder="Enter secret key (will be encrypted)"
-                      autoComplete="off"
-                    />
-                    {form.formState.errors.secretKey && (
-                      <p className="text-sm text-destructive">
-                        {form.formState.errors.secretKey.message}
-                      </p>
-                    )}
-                    <p className="text-xs text-muted-foreground mt-1">
-                      The secret key is encrypted before storage. Re-enter it to save changes.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        id="isTestMode"
-                        checked={form.watch('isTestMode')}
-                        onCheckedChange={(checked) => form.setValue('isTestMode', checked)}
-                      />
-                      <Label htmlFor="isTestMode">Test Mode</Label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        id="isEnabled"
-                        checked={form.watch('isEnabled')}
-                        onCheckedChange={(checked) => form.setValue('isEnabled', checked)}
-                      />
-                      <Label htmlFor="isEnabled">Enabled</Label>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button type="submit" disabled={upsertMutation.isPending}>
-                      {upsertMutation.isPending ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      ) : (
-                        <CheckCircle className="h-4 w-4 mr-2" />
-                      )}
-                      Save
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        setIsEditing(false)
-                        form.reset()
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-          )}
-        </>
-      )}
-    </div>
-  )
-}
-
 // ===== Main Page =====
 
 export default function BillingPage() {
@@ -895,10 +619,9 @@ export default function BillingPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="bills" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="bills">Bills</TabsTrigger>
           <TabsTrigger value="payments">Payments</TabsTrigger>
-          <TabsTrigger value="esewa">eSewa Settings</TabsTrigger>
         </TabsList>
 
         <TabsContent value="bills">
@@ -907,10 +630,6 @@ export default function BillingPage() {
 
         <TabsContent value="payments">
           <PaymentsTab />
-        </TabsContent>
-
-        <TabsContent value="esewa">
-          <EsewaSettingsTab />
         </TabsContent>
       </Tabs>
 

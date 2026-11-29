@@ -6,6 +6,7 @@ import {
   reviewSubscriptionPayment,
   getSubscriptionPaymentById,
   listSubscriptionPayments,
+  initiateSubscriptionEsewa,
 } from '@/services/plans/subscription-payment.service';
 import { sendSuccess, sendPaginated } from '@/utils/response';
 
@@ -81,6 +82,22 @@ export const listSubscriptionPaymentsController: RequestHandler = async (req, re
       limit: result.limit,
       total: result.total,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const initiateSubscriptionEsewaController: RequestHandler = async (req, res, next) => {
+  try {
+    const { period_months } = req.body as { period_months: number };
+
+    if (!period_months || period_months < 1 || period_months > 12) {
+      return next(new AppError('VALIDATION_ERROR', 'period_months must be between 1 and 12', 400));
+    }
+
+    const result = await initiateSubscriptionEsewa(req.user!, period_months);
+
+    sendSuccess(res, result);
   } catch (error) {
     next(error);
   }

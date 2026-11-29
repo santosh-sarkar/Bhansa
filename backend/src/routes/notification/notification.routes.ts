@@ -65,7 +65,7 @@ notificationRouter.get(
 
 // Mark notification as read - requires notification.view permission
 notificationRouter.patch(
-  '/notifications/{id}/read',
+  '/notifications/:id/read',
   requireOrgPermission('notification.view'),
   validate({ params: notificationIdSchema.shape.params }),
   markNotificationReadController,

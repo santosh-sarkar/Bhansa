@@ -366,3 +366,125 @@ export async function listSubscriptionPayments(
     totalPages: Math.ceil(total / filters.limit),
   };
 }
+
+export interface InitiateSubscriptionEsewaResult {
+  form_url: string;
+  form_fields: Record<string, string>;
+}
+
+/**
+ * Initiates eSewa payment for a subscription renewal.
+ * Computes amount from plan price, creates pending subscription payment, returns eSewa form fields.
+ */
+export async function initiateSubscriptionEsewa(
+  actor: StaffActor,
+  periodMonths: number,
+): Promise<InitiateSubscriptionEsewaResult> {
+  if (!actor.organization_id) {
+    throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
+  }
+
+  // Get the organization's subscription
+  const subscription = await prisma.subscription.findFirst({
+    where: { organization_id: actor.organization_id },
+    include: { plan: true },
+  });
+
+  if (!subscription) {
+    throw new AppError('NOT_FOUND', 'No active subscription found', 404);
+  }
+
+  // Check if subscription is in a state that allows renewal
+  if (!['trialing', 'active', 'grace', 'suspended'].includes(subscription.status)) {
+    throw new AppError('VALIDATION_ERROR', 'Subscription cannot be renewed in current state', 400);
+  }
+
+  // Cancel any stale pending payment for this subscription
+  await prisma.subscriptionPayment.updateMany({
+    where: {
+      subscription_id: subscription.id,
+      status: 'pending',
+    },
+    data: { status: 'cancelled' },
+  });
+
+  // Compute amount from plan price
+  const monthlyPrice = subscription.plan.price_monthly;
+  const amount = monthlyPrice.mul(periodMonths);
+
+  // Generate transaction UUID
+  const transactionUuid = `sub_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
+  // Create pending subscription payment
+  await prisma.subscriptionPayment.create({
+    data: {
+      organization_id: actor.organization_id,
+      subscription_id: subscription.id,
+      amount,
+      reference: '',
+      status: 'pending',
+      period_months: periodMonths,
+      provider: 'esewa',
+      transaction_uuid: transactionUuid,
+    },
+  });
+
+  // Get platform eSewa settings from environment
+  const productCode = process.env.ESEWA_PRODUCT_CODE;
+  const secretKey = process.env.ESEWA_SECRET_KEY;
+  const isTestMode = process.env.ESEWA_TEST_MODE !== 'false';
+  const formUrl = isTestMode
+    ? 'https://rc-epay.esewa.com.np/api/epay/main/v2/form'
+    : 'https://epay.esewa.com.np/api/epay/main/v2/form';
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+
+  if (!productCode || !secretKey) {
+    throw new AppError('INTERNAL_ERROR', 'Platform eSewa not configured', 500);
+  }
+
+  // Prepare eSewa form fields
+  const formFields = {
+    amount: '0.00', // No tax for subscriptions
+    tax_amount: '0.00',
+    total_amount: amount.toFixed(2),
+    transaction_uuid: transactionUuid,
+    product_code: productCode,
+    product_service_charge: '0.00',
+    product_delivery_charge: '0.00',
+    success_url: `${frontendUrl}/payment/esewa/success`,
+    failure_url: `${frontendUrl}/payment/esewa/failure`,
+    signed_field_names: '',
+    signature: '',
+  };
+
+  // Calculate signature
+  const signedFieldNames = [
+    'amount',
+    'tax_amount',
+    'total_amount',
+    'transaction_uuid',
+    'product_code',
+    'product_service_charge',
+    'product_delivery_charge',
+    'success_url',
+    'failure_url',
+  ].join(',');
+
+  const signatureString = signedFieldNames
+    .split(',')
+    .map((field) => `${field}=${formFields[field as keyof typeof formFields]}`)
+    .join(',');
+
+  const { createHmac } = await import('node:crypto');
+  const signature = createHmac('sha256', secretKey)
+    .update(signatureString)
+    .digest('base64');
+
+  formFields.signed_field_names = signedFieldNames;
+  formFields.signature = signature;
+
+  return {
+    form_url: formUrl,
+    form_fields: formFields,
+  };
+}

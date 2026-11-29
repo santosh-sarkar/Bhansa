@@ -5,7 +5,6 @@ import { initializeSocketServer } from '@/lib/socket';
 import { emailWorker } from '@/jobs/email.queue';
 import { trialExpiryWorker, scheduleTrialExpiryJob } from '@/jobs/trialExpiry.queue';
 import { lowStockAlertWorker, scheduleLowStockAlertJob } from '@/jobs/lowStockAlert.queue';
-import { esewaReconcileWorker, scheduleEsewaReconcileJob } from '@/jobs/esewaReconcile.queue';
 import { registerPaths } from '@/swagger';
 import { logger } from '@/lib/logger';
 
@@ -30,11 +29,6 @@ async function start(): Promise<void> {
   await scheduleLowStockAlertJob();
   logger.info('Low-stock alert worker ready and scheduled');
 
-  // Ensure eSewa reconcile worker is ready and scheduled
-  await esewaReconcileWorker.waitUntilReady();
-  await scheduleEsewaReconcileJob();
-  logger.info('eSewa reconcile worker ready and scheduled');
-
   const app = createApp();
 
   const server = app.listen(env.PORT, () => {
@@ -55,7 +49,6 @@ async function start(): Promise<void> {
         await emailWorker.close();
         await trialExpiryWorker.close();
         await lowStockAlertWorker.close();
-        await esewaReconcileWorker.close();
         await disconnectRedis();
         logger.info(
           'HTTP server closed, email worker closed, trial expiry worker closed, low-stock alert worker closed, eSewa reconcile worker closed, Redis disconnected',

@@ -111,7 +111,7 @@ model Outlet {
   notifications           Notification[]
   orderItems              OrderItem[]
   orders                  Order[]
-  paymentSettings         OutletPaymentSetting?
+  
   outletStock             OutletStock[]
   organization            Organization             @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   payments                Payment[]
@@ -456,6 +456,7 @@ model Payment {
   outlet_id        String        @db.Uuid
   bill_id          String        @db.Uuid
   method           PaymentMethod
+  method_note      String?
   status           PaymentStatus @default(pending)
   amount           Decimal       @db.Decimal(10, 2)
   provider_ref     String?
@@ -581,20 +582,7 @@ model AuditLog {
   @@map("audit_logs")
 }
 
-// PAYMENT SETTINGS AND SUBSCRIPTION PAYMENTS
-
-model OutletPaymentSetting {
-  outlet_id            String   @id @db.Uuid
-  provider             String   @default("esewa")
-  product_code         String
-  secret_key_encrypted String
-  is_test_mode         Boolean  @default(true)
-  is_enabled           Boolean  @default(false)
-  updated_at           DateTime @default(now()) @db.Timestamptz(6)
-  outlet               Outlet   @relation(fields: [outlet_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-
-  @@map("outlet_payment_settings")
-}
+// SUBSCRIPTION PAYMENTS
 
 model SubscriptionPayment {
   id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -602,11 +590,16 @@ model SubscriptionPayment {
   subscription_id String       @db.Uuid
   amount          Decimal      @db.Decimal(10, 2)
   reference       String
-  status          String       @default("submitted")
+  status          String       @default("pending")
   period_months   Int          @default(1)
   reviewed_by     String?      @db.Uuid
   reviewed_at     DateTime?    @db.Timestamptz(6)
   created_at      DateTime     @default(now()) @db.Timestamptz(6)
+  provider        String       @default("esewa")
+  transaction_uuid String?     @unique
+  provider_ref    String?
+  raw_callback    Json?
+  paid_at         DateTime?    @db.Timestamptz(6)
   organization    Organization @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   reviewedByUser  User?        @relation(fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   subscription    Subscription @relation(fields: [subscription_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -683,7 +676,11 @@ enum TableStatus {
 enum PaymentMethod {
   cash
   card
-  online
+  esewa
+  khalti
+  fonepay
+  bank
+  other
 
   @@map("payment_method")
 }

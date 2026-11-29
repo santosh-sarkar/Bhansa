@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, Suspense } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -20,10 +20,11 @@ import { formatCurrency, formatDate } from '@/lib/utils'
 import {
   fetchSubscription,
   submitCustomPlanRequest,
-  submitSubscriptionPayment,
+  initiateSubscriptionEsewa,
+  fetchSubscriptionPayments,
   type SubscriptionDetail,
   type CustomPlanRequestInput,
-  type SubscriptionPaymentInput,
+  type SubscriptionPaymentListResponse,
 } from '@/features/subscription/services/subscription.api'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -37,10 +38,11 @@ const subscriptionStatusConfig: Record<SubscriptionDetail['status'], { label: st
   cancelled: { label: 'Cancelled', icon: <X className="h-4 w-4" />, color: 'text-gray-600 bg-gray-50', description: 'Subscription cancelled - no access' },
 }
 
-const paymentStatusConfig: Record<string, { label: string; color: string }> = {
-  pending: { label: 'Pending Review', color: 'text-yellow-600 bg-yellow-50' },
-  approved: { label: 'Approved', color: 'text-green-600 bg-green-50' },
-  rejected: { label: 'Rejected', color: 'text-red-600 bg-red-50' },
+const paymentStatusConfig: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
+  pending: { label: 'Pending', icon: <Clock className="h-3 w-3" />, color: 'text-yellow-600 bg-yellow-50' },
+  paid: { label: 'Paid', icon: <CheckCircle className="h-3 w-3" />, color: 'text-green-600 bg-green-50' },
+  failed: { label: 'Failed', icon: <AlertCircle className="h-3 w-3" />, color: 'text-red-600 bg-red-50' },
+  cancelled: { label: 'Cancelled', icon: <X className="h-3 w-3" />, color: 'text-gray-600 bg-gray-50' },
 }
 
 function ProgressBar({ current, limit, label }: { current: number; limit: number | null; label: string }) {
@@ -81,18 +83,13 @@ function ProgressBar({ current, limit, label }: { current: number; limit: number
   )
 }
 
-const paymentSchema = z.object({
-  outlet_id: z.string().uuid('Please select an outlet'),
-  amount: z.number().positive('Amount must be positive'),
-  currency: z.string().min(1, 'Currency is required'),
-  payment_method: z.string().min(1, 'Payment method is required'),
-  reference: z.string().min(1, 'Payment reference is required'),
-  paid_at: z.string().min(1, 'Payment date is required'),
+const esewaPaymentSchema = z.object({
+  period_months: z.number().int().positive().max(12),
 })
 
-type PaymentForm = z.infer<typeof paymentSchema>
+type EsewaPaymentForm = z.infer<typeof esewaPaymentSchema>
 
-function PaymentForm({ outlets, onSuccess }: { outlets: { id: string; name: string }[]; onSuccess: () => void }) {
+function EsewaPaymentForm({ plan, onSuccess }: { plan: { price_monthly: string; name: string }; onSuccess: () => void }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -100,26 +97,40 @@ function PaymentForm({ outlets, onSuccess }: { outlets: { id: string; name: stri
     register,
     handleSubmit,
     formState: { errors },
-    setValue,
     watch,
-  } = useForm<PaymentForm>({
-    resolver: zodResolver(paymentSchema),
+    setValue,
+  } = useForm<EsewaPaymentForm>({
+    resolver: zodResolver(esewaPaymentSchema),
     defaultValues: {
-      amount: 0,
-      currency: 'NPR',
-      paid_at: new Date().toISOString().split('T')[0],
+      period_months: 1,
     },
   })
 
-  const onSubmit = async (data: PaymentForm) => {
+  const monthlyPrice = Number(plan.price_monthly)
+
+  const onSubmit = async (data: EsewaPaymentForm) => {
     setIsSubmitting(true)
     setError(null)
     try {
-      await submitSubscriptionPayment(data)
+      const result = await initiateSubscriptionEsewa({ period_months: data.period_months })
+
+      // Create a form and submit to eSewa
+      const form = document.createElement('form')
+      form.method = 'POST'
+      form.action = result.form_url
+      Object.entries(result.form_fields).forEach(([key, value]) => {
+        const input = document.createElement('input')
+        input.type = 'hidden'
+        input.name = key
+        input.value = value
+        form.appendChild(input)
+      })
+      document.body.appendChild(form)
+      form.submit()
+
       onSuccess()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit payment')
-    } finally {
+      setError(err instanceof Error ? err.message : 'Failed to initiate eSewa payment')
       setIsSubmitting(false)
     }
   }
@@ -134,106 +145,41 @@ function PaymentForm({ outlets, onSuccess }: { outlets: { id: string; name: stri
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="outlet_id">Outlet *</Label>
+        <Label htmlFor="period_months">Renewal Period *</Label>
         <Select
-          value={watch('outlet_id') ?? ''}
-          onValueChange={(value) => setValue('outlet_id', value ?? '')}
+          value={watch('period_months') ?? '1'}
+          onValueChange={(value) => setValue('period_months', Number(value))}
           disabled={isSubmitting}
         >
           <SelectTrigger>
-            <SelectValue placeholder="Select outlet" />
+            <SelectValue placeholder="Select period" />
           </SelectTrigger>
           <SelectContent>
-            {outlets.map((o) => (
-              <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>
-            ))}
+            <SelectItem value="1">1 month (NPR {formatCurrency(monthlyPrice * 1)})</SelectItem>
+            <SelectItem value="3">3 months (NPR {formatCurrency(monthlyPrice * 3)})</SelectItem>
+            <SelectItem value="6">6 months (NPR {formatCurrency(monthlyPrice * 6)})</SelectItem>
+            <SelectItem value="12">12 months (NPR {formatCurrency(monthlyPrice * 12)})</SelectItem>
           </SelectContent>
         </Select>
-        {errors.outlet_id && <p className="text-sm text-destructive">{errors.outlet_id.message}</p>}
+        {errors.period_months && <p className="text-sm text-destructive">{errors.period_months.message}</p>}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="amount">Amount *</Label>
-          <Input
-            id="amount"
-            type="number"
-            step="0.01"
-            min="0"
-            {...register('amount', { valueAsNumber: true })}
-            disabled={isSubmitting}
-            aria-invalid={!!errors.amount}
-          />
-          {errors.amount && <p className="text-sm text-destructive">{errors.amount.message}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="currency">Currency</Label>
-          <Input
-            id="currency"
-            {...register('currency')}
-            disabled={isSubmitting}
-            defaultValue="NPR"
-          />
-        </div>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="payment_method">Payment Method *</Label>
-          <Select
-            value={watch('payment_method') ?? ''}
-            onValueChange={(value) => setValue('payment_method', value ?? '')}
-            disabled={isSubmitting}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select method" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="cash">Cash</SelectItem>
-              <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-              <SelectItem value="esewa">eSewa</SelectItem>
-              <SelectItem value="other">Other</SelectItem>
-            </SelectContent>
-          </Select>
-          {errors.payment_method && <p className="text-sm text-destructive">{errors.payment_method.message}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="paid_at">Payment Date *</Label>
-          <Input
-            id="paid_at"
-            type="date"
-            {...register('paid_at')}
-            disabled={isSubmitting}
-            aria-invalid={!!errors.paid_at}
-          />
-          {errors.paid_at && <p className="text-sm text-destructive">{errors.paid_at.message}</p>}
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="reference">Payment Reference *</Label>
-        <Input
-          id="reference"
-          placeholder="Transaction ID, receipt number, etc."
-          {...register('reference')}
-          disabled={isSubmitting}
-          aria-invalid={!!errors.reference}
-        />
-        {errors.reference && <p className="text-sm text-destructive">{errors.reference.message}</p>}
+      <div className="p-4 bg-muted rounded-lg">
+        <p className="text-sm text-muted-foreground mb-2">You will be redirected to eSewa to complete the payment.</p>
+        <p className="text-sm font-medium">Monthly price: {formatCurrency(monthlyPrice)}</p>
+        <p className="text-sm font-medium">Total: {formatCurrency(monthlyPrice * (watch('period_months') || 1))}</p>
       </div>
 
       <Button type="submit" disabled={isSubmitting} className="w-full">
         {isSubmitting ? (
           <>
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            Submitting...
+            Redirecting to eSewa...
           </>
         ) : (
           <>
-            <Send className="h-4 w-4 mr-2" />
-            Submit Payment
+            <CreditCard className="h-4 w-4 mr-2" />
+            Pay with eSewa
           </>
         )}
       </Button>
@@ -356,6 +302,68 @@ function CustomPlanForm({ onSuccess }: { onSuccess: () => void }) {
   )
 }
 
+function PaymentsList({ subscriptionId }: { subscriptionId: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['subscription', 'payments', subscriptionId],
+    queryFn: () => fetchSubscriptionPayments({ page: 1, limit: 20 }),
+    enabled: !!subscriptionId,
+  })
+
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-14" />)}
+      </div>
+    )
+  }
+
+  const payments = data?.data ?? []
+
+  if (payments.length === 0) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <div className="text-center py-8">
+            <CreditCard className="h-12 w-12 mx-auto text-muted-foreground mb-4 opacity-50" />
+            <h3 className="text-lg font-medium text-foreground mb-2">No payments yet</h3>
+            <p className="text-muted-foreground mb-4">Your eSewa payments will appear here.</p>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      {payments.map((payment) => (
+        <Card key={payment.id}>
+          <CardContent className="pt-4 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className={cn('rounded-full p-2', paymentStatusConfig[payment.status]?.color.replace('text-', 'bg-').replace('50', '100'))}>
+                  {paymentStatusConfig[payment.status]?.icon}
+                </div>
+                <div>
+                  <p className="font-medium">{payment.provider === 'esewa' ? 'eSewa' : payment.provider}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {payment.period_months} month{payment.period_months > 1 ? 's' : ''} • {formatCurrency(payment.amount)}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-4">
+                <Badge className={cn('gap-1.5', paymentStatusConfig[payment.status]?.color)}>
+                  {paymentStatusConfig[payment.status]?.icon}
+                  {paymentStatusConfig[payment.status]?.label}
+                </Badge>
+                <p className="text-sm text-muted-foreground whitespace-nowrap">{formatDate(payment.created_at)}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
 export default function SubscriptionPage() {
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthStore()
@@ -571,24 +579,13 @@ export default function SubscriptionPage() {
               <h4 className="font-medium">Payment History</h4>
               <Button size="sm" variant="outline" onClick={() => setShowPaymentForm(true)}>
                 <Plus className="h-4 w-4 mr-2" />
-                Add Payment
+                Pay with eSewa
               </Button>
             </div>
 
-            {/* Payment form would go here - simplified for now */}
-            <Card>
-              <CardContent className="pt-6">
-                <div className="text-center py-8">
-                  <CreditCard className="h-12 w-12 mx-auto text-muted-foreground mb-4 opacity-50" />
-                  <h3 className="text-lg font-medium text-foreground mb-2">No payments yet</h3>
-                  <p className="text-muted-foreground mb-4">Submit a payment reference when you make a payment.</p>
-                  <Button size="sm" variant="outline" onClick={() => setShowPaymentForm(true)}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Submit Payment
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+            <Suspense fallback={<div className="space-y-3">{[...Array(3)].map((_, i) => (<Skeleton key={i} className="h-14" />))}</div>}>
+              <PaymentsList subscriptionId={sub?.id ?? ''} />
+            </Suspense>
           </TabsContent>
 
           <TabsContent value="custom-plan" className="mt-4 space-y-4">
@@ -612,13 +609,13 @@ export default function SubscriptionPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="bg-background w-full max-w-md mx-4 rounded-lg border shadow-lg p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">Submit Payment</h3>
+              <h3 className="text-lg font-semibold">Pay with eSewa</h3>
               <Button variant="ghost" size="icon" onClick={() => setShowPaymentForm(false)}>
                 <X className="h-5 w-5" />
               </Button>
             </div>
-            <PaymentForm
-              outlets={paymentOutlets}
+            <EsewaPaymentForm
+              plan={sub?.plan ?? { price_monthly: '0', name: '' }}
               onSuccess={() => {
                 setShowPaymentForm(false)
                 queryClient.invalidateQueries({ queryKey: ['subscription'] })

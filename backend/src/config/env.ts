@@ -29,7 +29,6 @@ const envSchema = z.object({
   COOKIE_DOMAIN: z.string().min(1).default('localhost'),
 
   // Required from the payments task onward.
-  ENCRYPTION_KEY: optionalString,
 
   // Required from the menu image upload task onward.
   CLOUDINARY_CLOUD_NAME: optionalString,
@@ -41,9 +40,6 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().min(1).default('noreply@localhost'),
   EMAIL_RECIPIENT: optionalString,
 
-  // Required from the eSewa task onward.
-  ESEWA_FORM_URL: optionalString,
-  ESEWA_STATUS_URL: optionalString,
 
   // Seed only.
   SUPER_ADMIN_EMAIL: optionalString,
