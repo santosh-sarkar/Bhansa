@@ -301,7 +301,7 @@ export default function OutletPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="settings">
+        <TabsContent value="settings" className="space-y-3">
           <Card>
             <CardHeader>
               <CardTitle>Basic Information</CardTitle>

@@ -112,7 +112,7 @@ function BillsTab({ onViewBill }: { onViewBill: (id: string) => void }) {
   })
 
   const bills = billsData?.data ?? []
-  const totalPages = billsData?.pagination.totalPages ?? 1
+  const totalPages = billsData?.pagination?.totalPages ?? 1
 
   const { data: sessions = [], isLoading: sessionsLoading } = useQuery({
     queryKey: ['open-sessions'],
@@ -618,7 +618,7 @@ export default function BillingPage() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue="bills" className="space-y-4">
+      <Tabs defaultValue="bills" className="space-y-4 flex flex-col">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="bills">Bills</TabsTrigger>
           <TabsTrigger value="payments">Payments</TabsTrigger>

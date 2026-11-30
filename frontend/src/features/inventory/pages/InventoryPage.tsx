@@ -1713,7 +1713,7 @@ export default function InventoryPage() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue="ingredients" className="space-y-4">
+      <Tabs defaultValue="ingredients" className="space-y-4 flex flex-col">
         <TabsList className="grid w-full grid-cols-7">
           <TabsTrigger value="ingredients">Ingredients</TabsTrigger>
           <TabsTrigger value="recipes">Recipes</TabsTrigger>
