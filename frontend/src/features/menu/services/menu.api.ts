@@ -1,4 +1,5 @@
 import { api } from '@/lib/apiClient'
+import type { PaginationMeta } from '@/lib/apiClient'
 
 export interface Category {
   id: string
@@ -222,8 +223,8 @@ export async function fetchMenuItemOptions(menuItemId: string, params?: {
   limit?: number
   kind?: 'variant' | 'addon'
   isActive?: boolean
-}): Promise<{ data: MenuItemOption[]; meta: any }> {
-  const result = await api.get<{ data: MenuItemOption[]; meta: any }>(`/menu/items/${menuItemId}/options`, { params })
+}): Promise<{ data: MenuItemOption[]; meta: PaginationMeta }> {
+  const result = await api.get<{ data: MenuItemOption[]; meta: PaginationMeta }>(`/menu/items/${menuItemId}/options`, { params })
   if (result.error) throw new Error(result.error.message)
   return result.data!
 }
@@ -251,8 +252,8 @@ export async function fetchOutletOverrides(menuItemId: string): Promise<MenuItem
   return result.data!
 }
 
-function toSnakeCase(obj: Record<string, any>): Record<string, any> {
-  const result: Record<string, any> = {}
+function toSnakeCase(obj: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(obj)) {
     const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)
     result[snakeKey] = value
@@ -262,7 +263,7 @@ function toSnakeCase(obj: Record<string, any>): Record<string, any> {
 
 export async function updateOutletOverrides(menuItemId: string, data: BulkOutletOverridesInput): Promise<MenuItemOutletOverride[]> {
   const snakeData = {
-    overrides: data.overrides.map(o => toSnakeCase(o as Record<string, any>))
+    overrides: data.overrides.map(o => toSnakeCase(o as unknown as Record<string, unknown>))
   }
   const result = await api.put<MenuItemOutletOverride[]>(`/menu/items/${menuItemId}/outlet-overrides`, snakeData)
   if (result.error) throw new Error(result.error.message)

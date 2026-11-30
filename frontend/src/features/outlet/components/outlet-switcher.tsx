@@ -267,7 +267,7 @@ function OutletSwitcher() {
   const { user, hasPermission, getCurrentOutletId, getAccessibleOutletIds } = useAuthStore()
   const currentOutletId = getCurrentOutletId()
   const accessibleOutletIds = getAccessibleOutletIds()
-  const isOwner = user?.assignments.some(a => (a.role as any)?.code === 'owner' && a.isActive)
+  const isOwner = user?.assignments.some(a => a.role === 'owner' && a.isActive)
   const canManageOutlets = hasPermission('outlets.manage')
 
   const { data: outlets, isLoading, refetch } = useQuery({

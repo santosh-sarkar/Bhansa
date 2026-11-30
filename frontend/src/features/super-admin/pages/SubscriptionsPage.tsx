@@ -75,7 +75,7 @@ export function SubscriptionsPage() {
           <div className="flex flex-wrap items-center gap-4">
             <Input placeholder="Search organization or plan..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full sm:w-64" />
             <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value ?? 'all')}>
-              <SelectTrigger className="w-[160px]">
+              <SelectTrigger className="w-40">
                 <SelectValue placeholder="All statuses" />
               </SelectTrigger>
               <SelectContent>

@@ -104,7 +104,7 @@ export function OrganizationsPage() {
               />
             </div>
             <Select value={statusFilter} onValueChange={(value) => { setStatusFilter((value ?? 'all') as StatusFilter); setPage(1) }}>
-              <SelectTrigger className="w-[160px]">
+              <SelectTrigger className="w-40">
                 <SelectValue placeholder="All statuses" />
               </SelectTrigger>
               <SelectContent>

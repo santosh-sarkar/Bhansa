@@ -65,15 +65,17 @@ const statusIcons: Record<string, React.ReactNode> = {
   needs_bill: <AlertTriangle className="h-5 w-5 text-yellow-600" />,
 }
 
+type AppRoutes = typeof routes
+
 function TableGrid({ tables, routes, statusColors, statusIcons }: {
-  tables: any[]
-  routes: any
+  tables: Table[]
+  routes: AppRoutes
   statusColors: Record<string, string>
   statusIcons: Record<string, React.ReactNode>
 }) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-      {tables.map((table: any) => (
+      {tables.map((table) => (
         <Link
           key={table.id}
           href={`${routes.waiterOrders}?table=${table.id}`}
@@ -237,7 +239,7 @@ export default function WaiterDashboard() {
             <p className="text-muted-foreground text-center py-4">No active orders</p>
           ) : (
             <div className="space-y-3">
-              {activeOrders?.data?.map((order: any) => (
+              {activeOrders?.data?.map((order) => (
                 <Link key={order.id} href={`${routes.waiterOrders}/${order.id}`} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition-colors border border-muted">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">

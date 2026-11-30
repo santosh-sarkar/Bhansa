@@ -1,11 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useMemo, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { CheckCircle, Loader2, ArrowLeft, AlertCircle } from 'lucide-react'
-import { Suspense } from 'react'
 
 function VerifyingFallback() {
   return (
@@ -27,40 +26,35 @@ function EsewaSuccessContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
 
-  const [status, setStatus] = useState<'verifying' | 'success' | 'failed'>('verifying')
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    // For Phase 2, we don't verify eSewa here (outlet eSewa removed).
-    // In Phase 3, this will be repurposed for subscription eSewa verification.
-    // For now, just show success if eSewa redirected here.
+  // Derive the result from the callback query params during render instead of
+  // storing it in state from an effect.
+  const { status, error } = useMemo<{
+    status: 'success' | 'failed'
+    error: string | null
+  }>(() => {
     const encoded = searchParams.get('data')
     const callbackStatus = searchParams.get('status')
-    
+
+    // For Phase 2, we don't verify eSewa here (outlet eSewa removed).
+    // In Phase 3, this will be repurposed for subscription eSewa verification.
     if (encoded) {
       try {
         const callback = JSON.parse(atob(encoded)) as Record<string, string>
         if (callback.status === 'COMPLETE' || callbackStatus === 'COMPLETE' || callbackStatus === 'SUCCESS') {
-          setStatus('success')
-        } else {
-          setStatus('failed')
-          setError('Payment was not successful')
+          return { status: 'success', error: null }
         }
+        return { status: 'failed', error: 'Payment was not successful' }
       } catch {
-        setStatus('failed')
-        setError('Invalid payment callback')
+        return { status: 'failed', error: 'Invalid payment callback' }
       }
-    } else if (callbackStatus === 'COMPLETE' || callbackStatus === 'SUCCESS') {
-      setStatus('success')
-    } else {
-      setStatus('failed')
-      setError('Payment verification not available')
     }
-  }, [searchParams])
 
-  if (status === 'verifying') {
-    return <VerifyingFallback />
-  }
+    if (callbackStatus === 'COMPLETE' || callbackStatus === 'SUCCESS') {
+      return { status: 'success', error: null }
+    }
+
+    return { status: 'failed', error: 'Payment verification not available' }
+  }, [searchParams])
 
   if (status === 'success') {
     return (

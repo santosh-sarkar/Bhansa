@@ -46,22 +46,33 @@ export function MenuItemOutletOverridesDialog({
   useEffect(() => {
     if (!open) return
 
-    setIsLoading(true)
-    setError(null)
+    let cancelled = false
 
-    Promise.all([
-      fetchOutlets({ limit: 100, isActive: true }),
-      fetchOutletOverrides(menuItemId),
-    ])
-      .then(([outletsRes, overridesRes]) => {
+    const load = async () => {
+      setIsLoading(true)
+      setError(null)
+
+      try {
+        const [outletsRes, overridesRes] = await Promise.all([
+          fetchOutlets({ limit: 100, isActive: true }),
+          fetchOutletOverrides(menuItemId),
+        ])
+        if (cancelled) return
         setOutlets(outletsRes.data)
         setOverrides(overridesRes)
         setIsLoading(false)
-      })
-      .catch(err => {
-        setError(err.message)
+      } catch (err) {
+        if (cancelled) return
+        setError(err instanceof Error ? err.message : 'Failed to load overrides')
         setIsLoading(false)
-      })
+      }
+    }
+
+    load()
+
+    return () => {
+      cancelled = true
+    }
   }, [open, menuItemId])
 
   // Prepare override data for submission

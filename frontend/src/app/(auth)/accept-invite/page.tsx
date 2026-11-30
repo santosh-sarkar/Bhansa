@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useForm } from 'react-hook-form'
@@ -30,17 +30,18 @@ function AcceptInviteContent() {
   const [isAccepting, setIsAccepting] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
-  const [autoAcceptAttempted, setAutoAcceptAttempted] = useState(false)
-  const [showManualForm, setShowManualForm] = useState(false)
+  // Both branches of the previous mount effect ended by showing the manual form.
+  const [showManualForm, setShowManualForm] = useState(true)
+  const token = searchParams.get('token') ?? ''
+  const autoAcceptAttempted = !!token
 
   const {
     register,
     handleSubmit,
     formState: { errors },
-    setValue,
   } = useForm<AcceptInviteForm>({
     resolver: zodResolver(acceptInviteSchema),
-    defaultValues: { token: '', full_name: '', password: '' },
+    defaultValues: { token, full_name: '', password: '' },
   })
 
   const onSubmit = async (data: AcceptInviteForm) => {
@@ -86,21 +87,6 @@ function AcceptInviteContent() {
       setIsAccepting(false)
     }
   }
-
-  // Auto-accept from URL token on page load
-  useEffect(() => {
-    const token = searchParams.get('token')
-    if (token && !autoAcceptAttempted) {
-      setValue('token', token)
-      setAutoAcceptAttempted(true)
-      // Note: We don't auto-submit because user needs to provide full_name and password
-      // The token is just pre-filled in the form
-      setShowManualForm(true)
-    } else if (!token) {
-      // No token in URL, show manual form
-      setShowManualForm(true)
-    }
-  }, [searchParams, autoAcceptAttempted, setValue])
 
   if (success) {
     return (

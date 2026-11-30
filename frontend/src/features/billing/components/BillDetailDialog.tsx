@@ -303,7 +303,7 @@ export function BillDetailDialog({ billId, onClose }: BillDetailDialogProps) {
               <Label htmlFor="payment-method">Payment Method *</Label>
               <Select
                 value={paymentForm.watch('method')}
-                onValueChange={(value) => paymentForm.setValue('method', value as any)}
+                onValueChange={(value) => paymentForm.setValue('method', value as RecordPaymentForm['method'])}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select payment method" />

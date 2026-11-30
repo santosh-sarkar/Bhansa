@@ -32,12 +32,8 @@ import {
 } from '@/components/ui/select'
 import {
   Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
 } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -48,19 +44,14 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { Switch } from '@/components/ui/switch'
 import {
   Plus,
   Loader2,
   MoreHorizontal,
   Eye,
-  Edit,
-  Trash2,
   Printer,
   CreditCard,
   FileText,
-  Settings,
-  CheckCircle,
   Receipt,
   DollarSign,
 } from 'lucide-react'
@@ -189,7 +180,7 @@ function BillsTab({ onViewBill }: { onViewBill: (id: string) => void }) {
               setPage(1)
             }}
           >
-            <SelectTrigger className="w-[160px]">
+            <SelectTrigger className="w-40">
               <SelectValue placeholder="All" />
             </SelectTrigger>
             <SelectContent>
@@ -454,7 +445,7 @@ function PaymentsTab() {
       <Card>
         <CardContent className="pt-4">
           <div className="flex flex-wrap gap-4">
-            <div className="flex-1 min-w-[180px]">
+            <div className="flex-1 min-w-45">
               <Label>Status</Label>
               <Select
                 value={statusFilter}
@@ -475,7 +466,7 @@ function PaymentsTab() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex-1 min-w-[180px]">
+            <div className="flex-1 min-w-45">
               <Label>Method</Label>
               <Select
                 value={methodFilter}

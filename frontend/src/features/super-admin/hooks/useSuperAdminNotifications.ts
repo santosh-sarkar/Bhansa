@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { onNotification } from '@/lib/socket'
 import { fetchSuperAdminUnreadCount } from '@/features/super-admin/services/super-admin-notification.api'
 
-export function useSuperAdminNotificationSocket() {
+export function useSuperAdminNotificationSocket(enabled = true) {
   const queryClient = useQueryClient()
 
   const invalidateNotifications = useCallback(() => {
@@ -13,13 +13,15 @@ export function useSuperAdminNotificationSocket() {
   }, [queryClient])
 
   useEffect(() => {
+    if (!enabled) return
+
     const cleanup = onNotification((data) => {
       console.log('Super admin notification:', data)
       invalidateNotifications()
     })
 
     return cleanup
-  }, [invalidateNotifications])
+  }, [enabled, invalidateNotifications])
 }
 
 export function useSuperAdminUnreadCount() {

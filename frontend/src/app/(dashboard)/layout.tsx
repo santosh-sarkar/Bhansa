@@ -171,17 +171,17 @@ function OutletRequiredGuard({ children, user, hasPermission, hasRole, currentOu
   const textColor = theme === 'kds' ? 'text-kds-foreground' : 'text-foreground'
   const mutedColor = theme === 'kds' ? 'text-kds-muted' : 'text-muted-foreground'
 
+  // Redirect to outlet selection if no outlet selected and user can't manage outlets
+  useEffect(() => {
+    if (!isSuperAdmin && !currentOutletId && !canManageOutlets && hasAssignments && !isSelectOutletRoute(pathname)) {
+      router.push(routes.selectOutlet)
+    }
+  }, [isSuperAdmin, currentOutletId, canManageOutlets, hasAssignments, pathname, router])
+
   // Super admins don't need outlet assignment on their routes
   if (isSuperAdmin) {
     return <>{children}</>
   }
-
-  // Redirect to outlet selection if no outlet selected and user can't manage outlets
-  useEffect(() => {
-    if (!currentOutletId && !canManageOutlets && hasAssignments && !isSelectOutletRoute(pathname)) {
-      router.push(routes.selectOutlet)
-    }
-  }, [currentOutletId, canManageOutlets, hasAssignments, pathname, router])
 
   // Show outlet selection prompt if no outlet and user has assignments but can't manage
   if (!currentOutletId && !canManageOutlets && hasAssignments && !isSelectOutletRoute(pathname)) {
@@ -254,12 +254,10 @@ function RoleLayout({ user, hasPermission, hasRole, logout, getCurrentOutletId, 
   const isKds = header.theme === 'kds'
   const isSuperAdmin = roleConfig.prefix === routes.superAdmin
 
-  // Initialize appropriate notification socket
-  if (isSuperAdmin) {
-    useSuperAdminNotificationSocket()
-  } else {
-    useNotificationSocket()
-  }
+  // Initialize appropriate notification socket (both hooks must be called
+  // unconditionally; only the matching one subscribes).
+  useNotificationSocket(!isSuperAdmin)
+  useSuperAdminNotificationSocket(isSuperAdmin)
 
   // Verify user has required role (at top level, not conditional)
   useEffect(() => {

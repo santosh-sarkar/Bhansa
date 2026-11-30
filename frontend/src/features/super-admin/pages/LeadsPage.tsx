@@ -88,7 +88,7 @@ export function LeadsPage() {
         <CardContent className="p-4 space-y-4">
           <div className="flex flex-wrap items-center gap-4">
             <Select value={handledFilter} onValueChange={(value) => { setHandledFilter((value ?? 'all') as HandledFilter); setPage(1) }}>
-              <SelectTrigger className="w-[160px]">
+              <SelectTrigger className="w-40">
                 <SelectValue placeholder="All statuses" />
               </SelectTrigger>
               <SelectContent>

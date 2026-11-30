@@ -153,7 +153,7 @@ function TablesTable({ tables, isLoading }: { tables: TableType[]; isLoading: bo
           <TableRow key={table.id}>
             <TableCell className="font-medium">{table.label}</TableCell>
             <TableCell>{table.seats}</TableCell>
-            <TableCell className="font-mono text-sm max-w-[200px] truncate">{table.qrToken}</TableCell>
+            <TableCell className="font-mono text-sm max-w-50 truncate">{table.qrToken}</TableCell>
             <TableCell>
               <Badge variant="secondary" className={cn(tableStatusColors[table.status] ?? 'bg-gray-100 text-gray-800')}>
                 {table.status.charAt(0).toUpperCase() + table.status.slice(1).replace('_', ' ')}

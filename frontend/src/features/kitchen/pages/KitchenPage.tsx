@@ -196,7 +196,7 @@ function MenuItemAvailabilityToggle({ itemId, name, isActive, onToggle, isLoadin
   return (
     <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg border border-border/50">
       <div className="flex items-center gap-3">
-        <span className="font-medium truncate max-w-[200px]">{name}</span>
+        <span className="font-medium truncate max-w-50">{name}</span>
         {isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
       </div>
       <Switch

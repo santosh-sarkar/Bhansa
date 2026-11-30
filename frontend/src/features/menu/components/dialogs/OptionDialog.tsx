@@ -31,8 +31,6 @@ const optionSchema = z.object({
 
 type OptionForm = z.infer<typeof optionSchema>
 
-interface OptionDialogProps {}
-
 export function OptionDialog() {
   const { editingOption, creatingOptionItemId, closeEditOption, closeCreateOption } = useMenuDialogs()
   const queryClient = useQueryClient()

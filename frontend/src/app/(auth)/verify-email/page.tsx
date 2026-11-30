@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useForm } from 'react-hook-form'
@@ -36,8 +36,9 @@ function VerifyEmailContent() {
   const [success, setSuccess] = useState(false)
   const [resendSuccess, setResendSuccess] = useState(false)
   const [resendCooldown, setResendCooldown] = useState(0)
-  const [autoVerifyAttempted, setAutoVerifyAttempted] = useState(false)
-  const [showManualForm, setShowManualForm] = useState(false)
+  const autoVerifyAttempted = !!searchParams.get('token')
+  const hasAutoVerifiedRef = useRef(false)
+  const [showManualForm, setShowManualForm] = useState(() => !searchParams.get('token'))
 
   const {
     register: registerVerify,
@@ -58,7 +59,7 @@ function VerifyEmailContent() {
     defaultValues: { email: '' },
   })
 
-  const onVerify = async (data: VerifyForm) => {
+  const onVerify = useCallback(async (data: VerifyForm) => {
     setIsVerifying(true)
     setServerError(null)
 
@@ -85,20 +86,17 @@ function VerifyEmailContent() {
     } finally {
       setIsVerifying(false)
     }
-  }
+  }, [router, autoVerifyAttempted])
 
   // Auto-verify from URL token on page load
   useEffect(() => {
     const token = searchParams.get('token')
-    if (token && !autoVerifyAttempted) {
+    if (token && !hasAutoVerifiedRef.current) {
+      hasAutoVerifiedRef.current = true
       setValue('token', token)
-      setAutoVerifyAttempted(true)
       onVerify({ token })
-    } else if (!token) {
-      // No token in URL, show manual form
-      setShowManualForm(true)
     }
-  }, [searchParams, autoVerifyAttempted, onVerify, setValue])
+  }, [searchParams, onVerify, setValue])
 
   const onResend = async (data: ResendForm) => {
     setIsResending(true)
@@ -159,7 +157,7 @@ function VerifyEmailContent() {
   }
 
   // Show loading during auto-verification
-  if (autoVerifyAttempted && isVerifying && !showManualForm) {
+  if (isVerifying && !showManualForm) {
     return (
       <div className="space-y-6 text-center">
         <div className="flex justify-center">

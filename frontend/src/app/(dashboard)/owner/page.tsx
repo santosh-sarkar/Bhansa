@@ -190,7 +190,7 @@ export default function OwnerDashboard() {
               <p className="text-muted-foreground text-center py-4">No orders yet</p>
             ) : (
               <div className="space-y-3">
-                {recentOrdersList.map((order: any) => (
+                {recentOrdersList.map((order) => (
                   <Link key={order.id} href={`${routes.ownerOrders}/${order.id}`} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition-colors">
                     <div className="flex items-center gap-3">
                       <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -229,7 +229,7 @@ export default function OwnerDashboard() {
               <p className="text-muted-foreground text-center py-4">All stock levels OK</p>
             ) : (
               <div className="space-y-3">
-                {lowStockList.map((item: any) => (
+                {lowStockList.map((item) => (
                   <Link key={item.id} href={`${routes.ownerInventory}/${item.id}`} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition-colors">
                     <div className="flex items-center gap-3">
                       <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${item.quantity <= 0 ? 'bg-red-100' : 'bg-yellow-100'}`}>

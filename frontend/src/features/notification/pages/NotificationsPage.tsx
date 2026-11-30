@@ -116,7 +116,7 @@ export default function NotificationsPage() {
         <div className="flex items-center gap-2">
           <Filter className="h-4 w-4 text-muted-foreground" />
           <Select value={readFilter} onValueChange={(value) => setReadFilter(value ?? '')}>
-            <SelectTrigger className="w-[160px]">
+            <SelectTrigger className="w-40">
               <SelectValue placeholder="All statuses" />
             </SelectTrigger>
             <SelectContent>
@@ -126,7 +126,7 @@ export default function NotificationsPage() {
             </SelectContent>
           </Select>
           <Select value={typeFilter} onValueChange={(value) => setTypeFilter(value ?? '')}>
-            <SelectTrigger className="w-[160px]">
+            <SelectTrigger className="w-40">
               <SelectValue placeholder="All types" />
             </SelectTrigger>
             <SelectContent>

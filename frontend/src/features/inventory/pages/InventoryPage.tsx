@@ -311,7 +311,7 @@ function IngredientsTab() {
         <div className="flex items-center gap-2">
           <SearchInput onChange={setSearch} placeholder="Search ingredients..." value={search} />
           <Select value={isActiveFilter} onValueChange={(v: string | null) => setIsActiveFilter((v ?? 'all') as 'all' | 'true' | 'false')}>
-            <SelectTrigger className="w-[160px]">
+            <SelectTrigger className="w-40">
               <SelectValue placeholder="All" />
             </SelectTrigger>
             <SelectContent>
@@ -547,11 +547,18 @@ function RecipesTab({ outletId }: { outletId: string }) {
       headers: { 'X-Outlet-Id': outletId },
     })
       .then(res => res.json())
-      .then(data => {
+      .then((data: {
+        success?: boolean
+        data?: {
+          categories?: Array<{
+            items: Array<{ id: string; name: string; isActive?: boolean }>
+          }>
+        }
+      }) => {
         if (data.success && data.data) {
           const items: Array<{ id: string; name: string }> = []
-          data.data.categories.forEach((cat: { items: Array<any> }) => {
-            cat.items.forEach((item: any) => {
+          data.data.categories?.forEach((cat) => {
+            cat.items.forEach((item) => {
               if (item.isActive) items.push({ id: item.id, name: item.name })
             })
           })
@@ -872,7 +879,7 @@ function StockTab({ outletId }: { outletId: string }) {
         <div className="flex items-center gap-2">
           <SearchInput onChange={setSearch} placeholder="Search stock..." value={search} />
           <Select value={isLowFilter} onValueChange={(v: string | null) => setIsLowFilter((v ?? 'all') as 'all' | 'true' | 'false')}>
-            <SelectTrigger className="w-[160px]">
+            <SelectTrigger className="w-40">
               <SelectValue placeholder="All" />
             </SelectTrigger>
             <SelectContent>
@@ -1552,7 +1559,7 @@ function MovementsTab({ outletId }: { outletId: string }) {
       <Card>
         <CardContent className="pt-4">
           <div className="flex flex-wrap gap-4">
-            <div className="flex-1 min-w-[200px]">
+            <div className="flex-1 min-w-50">
               <Label htmlFor="ingredientId">Ingredient</Label>
               <Select value={ingredientId} onValueChange={(v: string | null) => setIngredientId(v ?? '')}>
                 <SelectTrigger>
@@ -1564,7 +1571,7 @@ function MovementsTab({ outletId }: { outletId: string }) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex-1 min-w-[180px]">
+            <div className="flex-1 min-w-45">
               <Label htmlFor="typeFilter">Type</Label>
               <Select value={typeFilter} onValueChange={(v: string | null) => setTypeFilter((v ?? 'all') as MovementType | 'all')}>
                 <SelectTrigger>
@@ -1580,11 +1587,11 @@ function MovementsTab({ outletId }: { outletId: string }) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex-1 min-w-[180px]">
+            <div className="flex-1 min-w-45">
               <Label htmlFor="startDate">From</Label>
               <Input id="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
             </div>
-            <div className="flex-1 min-w-[180px]">
+            <div className="flex-1 min-w-45">
               <Label htmlFor="endDate">To</Label>
               <Input id="endDate" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
             </div>
@@ -1641,7 +1648,7 @@ function MovementsTab({ outletId }: { outletId: string }) {
                         </TableCell>
                         <TableCell className="text-right font-mono text-sm">{Number(movement.balanceAfter).toLocaleString()}</TableCell>
                         <TableCell className="font-mono text-sm">{movement.unitCost ? `₹${movement.unitCost}` : '-'}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground max-w-[200px] truncate">
+                        <TableCell className="text-sm text-muted-foreground max-w-50 truncate">
                           {movement.supplier || movement.reason || '-'}
                         </TableCell>
                       </TableRow>
