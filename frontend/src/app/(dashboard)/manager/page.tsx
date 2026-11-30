@@ -20,8 +20,7 @@ interface ManagerStats {
   tables: { total: number; occupied: number; free: number }
 }
 
-async function fetchManagerStats(): Promise<ManagerStats> {
-  const outletId = useAuthStore.getState().getCurrentOutletId()
+async function fetchManagerStats(outletId: string): Promise<ManagerStats> {
   const result = await api.get<ManagerStats>(`/analytics/summary?outlet_id=${outletId}`)
   if (result.error) throw new Error(result.error.message)
   return result.data!
@@ -50,22 +49,19 @@ interface LowStockItem {
   low_threshold: number
 }
 
-async function fetchActiveOrders(): Promise<{ data: ActiveOrder[] }> {
-  const outletId = useAuthStore.getState().getCurrentOutletId()
+async function fetchActiveOrders(outletId: string): Promise<{ data: ActiveOrder[] }> {
   const result = await api.get<{ data: ActiveOrder[] }>(`/orders?status=placed,preparing,ready&limit=10&outlet_id=${outletId}`)
   if (result.error) throw new Error(result.error.message)
   return result.data!
 }
 
-async function fetchActiveTables(): Promise<{ data: ActiveTable[] }> {
-  const outletId = useAuthStore.getState().getCurrentOutletId()
+async function fetchActiveTables(outletId: string): Promise<{ data: ActiveTable[] }> {
   const result = await api.get<{ data: ActiveTable[] }>(`/tables?outlet_id=${outletId}&status=occupied,needs_bill`)
   if (result.error) throw new Error(result.error.message)
   return result.data!
 }
 
-async function fetchLowStock(): Promise<{ data: LowStockItem[] }> {
-  const outletId = useAuthStore.getState().getCurrentOutletId()
+async function fetchLowStock(outletId: string): Promise<{ data: LowStockItem[] }> {
   const result = await api.get<{ data: LowStockItem[] }>(`/inventory/outlets/${outletId}/stock?is_low=true`)
   if (result.error) throw new Error(result.error.message)
   return result.data!
@@ -77,25 +73,25 @@ export default function ManagerDashboard() {
 
   const { data: stats } = useQuery({
     queryKey: ['manager', 'stats', outletId],
-    queryFn: fetchManagerStats,
+    queryFn: () => fetchManagerStats(outletId!),
     enabled: !!outletId,
   })
 
   const { data: activeOrders } = useQuery({
     queryKey: ['manager', 'active-orders', outletId],
-    queryFn: fetchActiveOrders,
+    queryFn: () => fetchActiveOrders(outletId!),
     enabled: !!outletId,
   })
 
   const { data: activeTables } = useQuery({
     queryKey: ['manager', 'active-tables', outletId],
-    queryFn: fetchActiveTables,
+    queryFn: () => fetchActiveTables(outletId!),
     enabled: !!outletId,
   })
 
   const { data: lowStock } = useQuery({
     queryKey: ['manager', 'low-stock', outletId],
-    queryFn: fetchLowStock,
+    queryFn: () => fetchLowStock(outletId!),
     enabled: !!outletId,
   })
 
@@ -118,47 +114,47 @@ export default function ManagerDashboard() {
   const statCards = [
     {
       title: 'Active Tables',
-      value: `${stats?.tables.occupied ?? 0} / ${stats?.tables.total ?? 0}`,
-      subtitle: `${stats?.tables.free ?? 0} free`,
+      value: `${stats?.tables?.occupied ?? 0} / ${stats?.tables?.total ?? 0}`,
+      subtitle: `${stats?.tables?.free ?? 0} free`,
       icon: Grid,
       color: 'text-blue-600 bg-blue-100',
       href: routes.managerTables,
     },
     {
       title: 'Orders Today',
-      value: stats?.orders.today ?? 0,
-      subtitle: `Active: ${stats?.orders.active ?? 0}`,
+      value: stats?.orders?.today ?? 0,
+      subtitle: `Active: ${stats?.orders?.active ?? 0}`,
       icon: ClipboardList,
       color: 'text-green-600 bg-green-100',
       href: routes.managerOrders,
     },
     {
       title: 'Revenue Today',
-      value: formatCurrency(stats?.revenue.today ?? 0),
-      subtitle: `This week: ${formatCompactCurrency(stats?.revenue.thisWeek ?? 0)}`,
+      value: formatCurrency(stats?.revenue?.today ?? 0),
+      subtitle: `This week: ${formatCompactCurrency(stats?.revenue?.thisWeek ?? 0)}`,
       icon: DollarSign,
       color: 'text-purple-600 bg-purple-100',
       href: routes.managerAnalytics,
     },
     {
       title: 'Menu Items',
-      value: stats?.menu.active ?? 0,
-      subtitle: `${stats?.menu.categories ?? 0} categories`,
+      value: stats?.menu?.active ?? 0,
+      subtitle: `${stats?.menu?.categories ?? 0} categories`,
       icon: Utensils,
       color: 'text-orange-600 bg-orange-100',
       href: routes.managerMenu,
     },
     {
       title: 'Low Stock',
-      value: stats?.inventory.lowStock ?? 0,
-      subtitle: `${stats?.inventory.outOfStock ?? 0} out`,
+      value: stats?.inventory?.lowStock ?? 0,
+      subtitle: `${stats?.inventory?.outOfStock ?? 0} out`,
       icon: AlertTriangle,
-      color: stats?.inventory.lowStock ? 'text-red-600 bg-red-100' : 'text-gray-600 bg-gray-100',
+      color: stats?.inventory?.lowStock ? 'text-red-600 bg-red-100' : 'text-gray-600 bg-gray-100',
       href: routes.managerInventory,
     },
     {
       title: 'Staff On Duty',
-      value: stats?.staff.active ?? 0,
+      value: stats?.staff?.active ?? 0,
       subtitle: 'Active staff',
       icon: Users,
       color: 'text-pink-600 bg-pink-100',
