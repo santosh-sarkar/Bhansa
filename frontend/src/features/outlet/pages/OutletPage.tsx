@@ -293,7 +293,7 @@ export default function OutletPage() {
         <p className="text-muted-foreground">Manage outlet settings, tax, and service charges.</p>
       </div>
 
-      <Tabs defaultValue="settings" className="space-y-6">
+      <Tabs defaultValue="settings" className=" flex flex-col">
         <TabsList>
           <TabsTrigger value="settings">
             <Settings className="h-4 w-4 mr-2" />
