@@ -2,6 +2,7 @@ import { Metadata } from 'next'
 import { brandConfig } from '@/config/brand'
 import { routes } from '@/config/routes'
 import Link from 'next/link'
+import { ThemeToggle } from '@/components/ThemeToggle'
 
 export const metadata: Metadata = {
   title: {
@@ -19,6 +20,9 @@ export default function AuthLayout({
 }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/30 px-4 py-12">
+      <div className="fixed right-4 top-4 z-50">
+        <ThemeToggle />
+      </div>
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link href={routes.landing} className="inline-flex items-center gap-2 mb-6">

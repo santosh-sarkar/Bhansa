@@ -26,6 +26,7 @@ import { routes } from '@/config/routes'
 import { OutletSwitcher } from '@/features/outlet/components/outlet-switcher'
 import { NotificationDropdown } from '@/features/notification/components/notification-dropdown'
 import { SuperAdminNotificationDropdown } from '@/features/super-admin/components/SuperAdminNotificationDropdown'
+import { ThemeToggle } from '@/components/ThemeToggle'
 import { SkipLink } from '@/components/ui/skip-link'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useNotificationSocket } from '@/features/notification/hooks/useNotificationSocket'
@@ -316,6 +317,9 @@ function RoleLayout({ user, hasPermission, hasRole, logout, getCurrentOutletId, 
 
             {/* Outlet switcher */}
             {header.showOutletSwitcher && <OutletSwitcher />}
+
+            {/* Color theme */}
+            <ThemeToggle />
 
             {/* Notification bell */}
             {isSuperAdmin ? <SuperAdminNotificationDropdown /> : <NotificationDropdown />}

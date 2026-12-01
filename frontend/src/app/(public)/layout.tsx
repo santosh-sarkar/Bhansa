@@ -3,6 +3,7 @@ import { brandConfig } from '@/config/brand'
 import { routes } from '@/config/routes'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { ThemeToggle } from '@/components/ThemeToggle'
 
 export const metadata: Metadata = {
   title: {
@@ -43,6 +44,7 @@ export default function PublicLayout({
           </Link>
 
           <nav className="flex items-center gap-4">
+            <ThemeToggle />
             <Link
               href={routes.pricing}
               className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"

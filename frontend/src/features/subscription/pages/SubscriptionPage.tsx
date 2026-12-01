@@ -30,19 +30,72 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
-const subscriptionStatusConfig: Record<SubscriptionDetail['status'], { label: string; icon: React.ReactNode; color: string; description: string }> = {
-  trialing: { label: 'Trial', icon: <Clock className="h-4 w-4" />, color: 'text-blue-600 bg-blue-50', description: 'Full access during trial period' },
-  active: { label: 'Active', icon: <CheckCircle className="h-4 w-4" />, color: 'text-green-600 bg-green-50', description: 'Subscription is active and in good standing' },
-  grace: { label: 'Grace Period', icon: <Clock className="h-4 w-4" />, color: 'text-yellow-600 bg-yellow-50', description: 'Payment overdue - limited to read-only access' },
-  suspended: { label: 'Suspended', icon: <AlertCircle className="h-4 w-4" />, color: 'text-red-600 bg-red-50', description: 'Subscription suspended - access blocked' },
-  cancelled: { label: 'Cancelled', icon: <X className="h-4 w-4" />, color: 'text-gray-600 bg-gray-50', description: 'Subscription cancelled - no access' },
+const subscriptionStatusConfig: Record<SubscriptionDetail['status'], {
+  label: string
+  icon: React.ReactNode
+  cardClass: string
+  iconClass: string
+  textClass: string
+  description: string
+}> = {
+  trialing: {
+    label: 'Trial', icon: <Clock className="h-4 w-4" />,
+    cardClass: 'border-blue-500 bg-blue-50/80 dark:border-blue-400 dark:bg-blue-950/40',
+    iconClass: 'bg-blue-100 text-blue-700 dark:bg-blue-900/70 dark:text-blue-300',
+    textClass: 'text-blue-700 dark:text-blue-300',
+    description: 'Full access during trial period',
+  },
+  active: {
+    label: 'Active', icon: <CheckCircle className="h-4 w-4" />,
+    cardClass: 'border-green-500 bg-green-50/80 dark:border-green-400 dark:bg-green-950/40',
+    iconClass: 'bg-green-100 text-green-700 dark:bg-green-900/70 dark:text-green-300',
+    textClass: 'text-green-700 dark:text-green-300',
+    description: 'Subscription is active and in good standing',
+  },
+  grace: {
+    label: 'Grace Period', icon: <Clock className="h-4 w-4" />,
+    cardClass: 'border-amber-500 bg-amber-50/80 dark:border-amber-400 dark:bg-amber-950/40',
+    iconClass: 'bg-amber-100 text-amber-700 dark:bg-amber-900/70 dark:text-amber-300',
+    textClass: 'text-amber-700 dark:text-amber-300',
+    description: 'Payment overdue - limited to read-only access',
+  },
+  suspended: {
+    label: 'Suspended', icon: <AlertCircle className="h-4 w-4" />,
+    cardClass: 'border-red-500 bg-red-50/80 dark:border-red-400 dark:bg-red-950/40',
+    iconClass: 'bg-red-100 text-red-700 dark:bg-red-900/70 dark:text-red-300',
+    textClass: 'text-red-700 dark:text-red-300',
+    description: 'Subscription suspended - access blocked',
+  },
+  cancelled: {
+    label: 'Cancelled', icon: <X className="h-4 w-4" />,
+    cardClass: 'border-gray-400 bg-gray-50/80 dark:border-gray-600 dark:bg-gray-900/50',
+    iconClass: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+    textClass: 'text-gray-700 dark:text-gray-300',
+    description: 'Subscription cancelled - no access',
+  },
 }
 
-const paymentStatusConfig: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
-  pending: { label: 'Pending', icon: <Clock className="h-3 w-3" />, color: 'text-yellow-600 bg-yellow-50' },
-  paid: { label: 'Paid', icon: <CheckCircle className="h-3 w-3" />, color: 'text-green-600 bg-green-50' },
-  failed: { label: 'Failed', icon: <AlertCircle className="h-3 w-3" />, color: 'text-red-600 bg-red-50' },
-  cancelled: { label: 'Cancelled', icon: <X className="h-3 w-3" />, color: 'text-gray-600 bg-gray-50' },
+const paymentStatusConfig: Record<string, { label: string; icon: React.ReactNode; color: string; iconClass: string }> = {
+  pending: {
+    label: 'Pending', icon: <Clock className="h-3 w-3" />,
+    color: 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-950/50',
+    iconClass: 'bg-amber-100 text-amber-700 dark:bg-amber-900/70 dark:text-amber-300',
+  },
+  paid: {
+    label: 'Paid', icon: <CheckCircle className="h-3 w-3" />,
+    color: 'text-green-700 bg-green-50 dark:text-green-300 dark:bg-green-950/50',
+    iconClass: 'bg-green-100 text-green-700 dark:bg-green-900/70 dark:text-green-300',
+  },
+  failed: {
+    label: 'Failed', icon: <AlertCircle className="h-3 w-3" />,
+    color: 'text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-950/50',
+    iconClass: 'bg-red-100 text-red-700 dark:bg-red-900/70 dark:text-red-300',
+  },
+  cancelled: {
+    label: 'Cancelled', icon: <X className="h-3 w-3" />,
+    color: 'text-gray-700 bg-gray-50 dark:text-gray-300 dark:bg-gray-900/50',
+    iconClass: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+  },
 }
 
 function ProgressBar({ current, limit, label }: { current: number; limit: number | null; label: string }) {
@@ -340,7 +393,7 @@ function PaymentsList({ subscriptionId }: { subscriptionId: string }) {
           <CardContent className="pt-4 pb-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className={cn('rounded-full p-2', paymentStatusConfig[payment.status]?.color.replace('text-', 'bg-').replace('50', '100'))}>
+                <div className={cn('rounded-full p-2', paymentStatusConfig[payment.status]?.iconClass)}>
                   {paymentStatusConfig[payment.status]?.icon}
                 </div>
                 <div>
@@ -453,16 +506,16 @@ export default function SubscriptionPage() {
       </div>
 
       {/* Status Card */}
-      <Card className={cn('border-l-4', statusConfig?.color.replace('text-', 'border-').replace('bg-', 'bg-').replace('50', '100'))}>
+      <Card className={cn('border-l-4', statusConfig.cardClass)}>
         <CardContent className="pt-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className={cn('rounded-full p-2', statusConfig?.color.replace('text-', 'bg-').replace('50', '100'))}>
+              <div className={cn('rounded-full p-2', statusConfig.iconClass)}>
                 {statusConfig?.icon}
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Status</p>
-                <p className={cn('font-heading text-2xl font-bold', statusConfig?.color.replace('bg-', '').replace('50', ''))}>
+                <p className={cn('font-heading text-2xl font-bold', statusConfig.textClass)}>
                   {statusConfig?.label}
                 </p>
               </div>
@@ -475,7 +528,7 @@ export default function SubscriptionPage() {
               )}
               {sub?.grace_ends_at && (
                 <>
-                  <AlertCircle className="h-4 w-4 text-yellow-600" /> Grace ends {formatDate(sub.grace_ends_at)}
+                  <AlertCircle className="h-4 w-4 text-amber-700 dark:text-amber-300" /> Grace ends {formatDate(sub.grace_ends_at)}
                 </>
               )}
               {sub?.current_period_end && !sub?.trial_ends_at && (

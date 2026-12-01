@@ -216,6 +216,16 @@
   --invite-revoked: oklch(0.73 0.16 30);
   --invite-revoked-bg: oklch(0.25 0.04 30);
 
+  /* sidebar */
+  --sidebar: oklch(0.235 0.018 245);
+  --sidebar-foreground: oklch(0.965 0.004 236);
+  --sidebar-primary: oklch(0.729 0.098 205);
+  --sidebar-primary-foreground: oklch(0.259 0.039 206);
+  --sidebar-accent: oklch(0.31 0.03 215);
+  --sidebar-accent-foreground: oklch(0.92 0.03 205);
+  --sidebar-border: oklch(0.334 0.027 247);
+  --sidebar-ring: oklch(0.729 0.098 205);
+
   /* kitchen board (always dark) */
   --kds-background: oklch(0.192 0.016 245);
   --kds-surface: oklch(0.242 0.022 246);
