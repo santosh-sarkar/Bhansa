@@ -9,6 +9,7 @@ module.exports = {
     '^@/lib/email$': '<rootDir>/tests/mocks/email.ts',
   },
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
+  setupFiles: ['<rootDir>/tests/configure-test-database.cjs'],
   globalSetup: '<rootDir>/tests/globalSetup.cjs',
   collectCoverageFrom: ['src/services/**/*.ts', 'src/models/**/*.ts'],
   coverageDirectory: 'coverage',

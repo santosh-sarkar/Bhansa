@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
 import request from 'supertest';
 import { createApp } from '@/app';
-import { generateOpenApiDocument } from '@/docs/openapi';
+import { generateOpenApiDocument } from '@/swagger/document';
 
 const app = createApp();
 
@@ -21,6 +21,7 @@ describe('GET /api/v1/docs.json', () => {
     expect(response.body.paths).toBeDefined();
     expect(response.body.paths['/api/v1/health']).toBeDefined();
     expect(response.body.paths['/api/v1/health'].get).toBeDefined();
+    expect(response.body.paths['/api/v1/subscription/payments/esewa/verify'].post).toBeDefined();
   });
 });
 

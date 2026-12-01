@@ -7,6 +7,7 @@ import {
   getSubscriptionPaymentById,
   listSubscriptionPayments,
   initiateSubscriptionEsewa,
+  verifySubscriptionEsewa,
 } from '@/services/plans/subscription-payment.service';
 import { sendSuccess, sendPaginated } from '@/utils/response';
 
@@ -97,6 +98,16 @@ export const initiateSubscriptionEsewaController: RequestHandler = async (req, r
 
     const result = await initiateSubscriptionEsewa(req.user!, period_months);
 
+    sendSuccess(res, result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const verifySubscriptionEsewaController: RequestHandler = async (req, res, next) => {
+  try {
+    const { data } = req.body as { data: string };
+    const result = await verifySubscriptionEsewa(req.user!, data);
     sendSuccess(res, result);
   } catch (error) {
     next(error);

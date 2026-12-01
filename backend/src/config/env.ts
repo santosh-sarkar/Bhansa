@@ -12,6 +12,7 @@ const emptyToUndefined = (value: unknown): unknown =>
 
 // Empty values in .env.example count as "not set yet".
 const optionalString = z.preprocess(emptyToUndefined, z.string().min(1).optional());
+const optionalUrl = z.preprocess(emptyToUndefined, z.url().optional());
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -43,7 +44,12 @@ const envSchema = z.object({
   // Platform eSewa for subscription payments
   ESEWA_PRODUCT_CODE: optionalString,
   ESEWA_SECRET_KEY: optionalString,
-  ESEWA_TEST_MODE: z.coerce.boolean().default(true),
+  ESEWA_TEST_MODE: z.preprocess(
+    (value) => value === 'true' ? true : value === 'false' ? false : value,
+    z.boolean().default(true),
+  ),
+  ESEWA_FORM_URL: optionalUrl,
+  ESEWA_STATUS_URL: optionalUrl,
 
 
   // Seed only.

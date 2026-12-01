@@ -8,7 +8,7 @@ const listSubscriptionPaymentsSchema = z.object({
   query: z.object({
     page: z.coerce.number().int().positive().default(1),
     limit: z.coerce.number().int().positive().max(100).default(20),
-    status: z.enum(['pending', 'paid', 'failed', 'cancelled']).optional(),
+    status: z.enum(['pending', 'paid', 'failed', 'cancelled', 'submitted', 'approved', 'rejected']).optional(),
     organization_id: z.string().uuid().optional(),
   }),
 });
@@ -22,7 +22,7 @@ const subscriptionPaymentDetailSchema = z.object({
   status: z.enum(['pending', 'paid', 'failed', 'cancelled']),
   period_months: z.number().int().positive(),
   provider: z.string(),
-  transaction_uuid: z.string().uuid().nullable(),
+  transaction_uuid: z.string().nullable(),
   provider_ref: z.string().nullable(),
   raw_callback: z.unknown().nullable(),
   paid_at: z.string().datetime().nullable(),
@@ -55,6 +55,18 @@ const initiateSubscriptionEsewaSchema = z.object({
   body: z.object({
     period_months: z.number().int().positive().max(12),
   }),
+});
+
+const verifySubscriptionEsewaSchema = z.object({
+  body: z.object({ data: z.string().min(1).max(4096) }),
+});
+
+const verifySubscriptionEsewaResultSchema = z.object({
+  payment_id: z.string().uuid(),
+  subscription_id: z.string().uuid(),
+  payment_status: z.string(),
+  subscription_status: z.string(),
+  verified: z.boolean(),
 });
 
 const subscriptionEsewaInitiateResultSchema = z.object({
@@ -102,7 +114,7 @@ registry.registerPath({
   summary: 'Initiate eSewa payment for subscription renewal',
   description:
     'Owner initiates an eSewa payment for subscription renewal. Amount is computed from plan price × months. ' +
-    'Returns signed form fields for eSewa redirect. Requires billing.manage permission.',
+    'Returns signed form fields for eSewa redirect. The signed fields are total_amount, transaction_uuid, product_code. Requires billing.manage permission.',
   security: [{ bearerAuth: [] }],
   request: {
     body: {
@@ -118,6 +130,32 @@ registry.registerPath({
     403: errorResponse('Forbidden or requires billing.manage permission'),
     404: errorResponse('Subscription not found'),
     500: errorResponse('Platform eSewa not configured'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/v1/subscription/payments/esewa/verify',
+  tags: ['Subscription', 'Payments'],
+  summary: 'Verify eSewa subscription payment',
+  description:
+    'Verifies the signed eSewa callback, checks transaction identity and amount, then confirms status with eSewa. ' +
+    'A confirmed payment is applied once and extends the subscription. Requires billing.manage permission.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': { schema: verifySubscriptionEsewaSchema.shape.body },
+      },
+    },
+  },
+  responses: {
+    200: successResponse('eSewa payment verification result', verifySubscriptionEsewaResultSchema),
+    400: errorResponse('Invalid callback or transaction mismatch'),
+    401: errorResponse('Unauthenticated'),
+    403: errorResponse('Forbidden or invalid callback signature'),
+    404: errorResponse('Subscription payment not found'),
+    502: errorResponse('Could not verify payment status with eSewa'),
   },
 });
 

@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
+import { env } from '@/config/env';
 import { AppError } from '@/errors/AppError';
 import { prisma } from '@/lib/prisma';
 import type { StaffActor } from '@/services/staff/access';
@@ -35,6 +37,10 @@ export interface SubscriptionPaymentListItem {
   period_months: number;
   reviewed_by: string | null;
   reviewed_at: Date | null;
+  provider: string;
+  provider_ref: string | null;
+  raw_callback: Prisma.JsonValue | null;
+  paid_at: Date | null;
   created_at: Date;
 }
 
@@ -358,6 +364,10 @@ export async function listSubscriptionPayments(
       period_months: payment.period_months,
       reviewed_by: payment.reviewed_by,
       reviewed_at: payment.reviewed_at,
+      provider: payment.provider,
+      provider_ref: payment.provider_ref,
+      raw_callback: payment.raw_callback,
+      paid_at: payment.paid_at,
       created_at: payment.created_at,
     })),
     total,
@@ -372,6 +382,199 @@ export interface InitiateSubscriptionEsewaResult {
   form_fields: Record<string, string>;
 }
 
+export interface VerifySubscriptionEsewaResult {
+  payment_id: string;
+  subscription_id: string;
+  payment_status: string;
+  subscription_status: string;
+  verified: boolean;
+}
+
+function normalizeEsewaAmount(value: string): string {
+  const normalized = value.replaceAll(',', '').trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
+    throw new AppError('VALIDATION_ERROR', 'Invalid amount in eSewa response', 400);
+  }
+  const [whole, fractional = ''] = normalized.split('.');
+  return `${BigInt(whole ?? '0').toString()}.${fractional.padEnd(2, '0')}`;
+}
+
+function verifyEsewaSignature(payload: Record<string, unknown>): boolean {
+  const fieldNames = payload.signed_field_names;
+  const signature = payload.signature;
+  if (typeof fieldNames !== 'string' || typeof signature !== 'string' || !env.ESEWA_SECRET_KEY) return false;
+
+  const fields = fieldNames.split(',');
+  if (
+    new Set(fields).size !== fields.length ||
+    fields.includes('signature') ||
+    !['status', 'total_amount', 'transaction_uuid', 'product_code', 'signed_field_names'].every((field) => fields.includes(field))
+  ) return false;
+
+  const values: string[] = [];
+  for (const field of fields) {
+    const value = payload[field];
+    if (typeof value !== 'string') return false;
+    values.push(`${field}=${value}`);
+  }
+
+  const expected = createHmac('sha256', env.ESEWA_SECRET_KEY).update(values.join(',')).digest();
+  const supplied = Buffer.from(signature, 'base64');
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
+export async function verifySubscriptionEsewa(
+  actor: StaffActor,
+  encodedData: string,
+): Promise<VerifySubscriptionEsewaResult> {
+  if (!actor.organization_id) {
+    throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
+  }
+  if (!env.ESEWA_SECRET_KEY || !env.ESEWA_PRODUCT_CODE) {
+    throw new AppError('INTERNAL_ERROR', 'Platform eSewa not configured', 500);
+  }
+
+  let callback: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(encodedData, 'base64').toString('utf8'));
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('Invalid callback');
+    callback = parsed as Record<string, unknown>;
+  } catch {
+    throw new AppError('VALIDATION_ERROR', 'Invalid eSewa callback data', 400);
+  }
+
+  if (!verifyEsewaSignature(callback)) {
+    throw new AppError('FORBIDDEN', 'Invalid eSewa callback signature', 403);
+  }
+
+  const transactionUuid = callback.transaction_uuid;
+  const productCode = callback.product_code;
+  const callbackStatus = callback.status;
+  const callbackAmount = callback.total_amount;
+  if (
+    typeof transactionUuid !== 'string' ||
+    typeof productCode !== 'string' ||
+    typeof callbackStatus !== 'string' ||
+    typeof callbackAmount !== 'string' ||
+    productCode !== env.ESEWA_PRODUCT_CODE
+  ) {
+    throw new AppError('VALIDATION_ERROR', 'eSewa callback does not match this platform', 400);
+  }
+
+  const payment = await prisma.subscriptionPayment.findFirst({
+    where: { transaction_uuid: transactionUuid, organization_id: actor.organization_id, provider: 'esewa' },
+    include: { subscription: { select: { current_period_end: true, status: true } } },
+  });
+  if (!payment) throw new AppError('NOT_FOUND', 'Subscription payment not found', 404);
+
+  const expectedAmount = payment.amount.toFixed(2);
+  if (normalizeEsewaAmount(callbackAmount) !== expectedAmount) {
+    throw new AppError('VALIDATION_ERROR', 'eSewa callback amount does not match the payment', 400);
+  }
+
+  if (payment.status === 'paid') {
+    return {
+      payment_id: payment.id,
+      subscription_id: payment.subscription_id,
+      payment_status: payment.status,
+      subscription_status: payment.subscription.status,
+      verified: true,
+    };
+  }
+  if (payment.status !== 'pending' || callbackStatus !== 'COMPLETE') {
+    return {
+      payment_id: payment.id,
+      subscription_id: payment.subscription_id,
+      payment_status: payment.status,
+      subscription_status: payment.subscription.status,
+      verified: false,
+    };
+  }
+
+  const statusUrl = env.ESEWA_STATUS_URL ?? (env.ESEWA_TEST_MODE
+    ? 'https://rc.esewa.com.np/api/epay/transaction/status/'
+    : 'https://esewa.com.np/api/epay/transaction/status/');
+  const url = new URL(statusUrl);
+  url.searchParams.set('product_code', env.ESEWA_PRODUCT_CODE);
+  url.searchParams.set('total_amount', expectedAmount);
+  url.searchParams.set('transaction_uuid', transactionUuid);
+
+  let response: Response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  } catch {
+    throw new AppError('INTERNAL_ERROR', 'Could not verify payment status with eSewa', 502);
+  }
+  if (!response.ok) throw new AppError('INTERNAL_ERROR', 'Could not verify payment status with eSewa', 502);
+
+  const statusData: unknown = await response.json();
+  if (typeof statusData !== 'object' || statusData === null || Array.isArray(statusData)) {
+    throw new AppError('INTERNAL_ERROR', 'eSewa returned an invalid status response', 502);
+  }
+  const checked = statusData as Record<string, unknown>;
+  if (
+    checked.product_code !== env.ESEWA_PRODUCT_CODE ||
+    checked.transaction_uuid !== transactionUuid ||
+    (typeof checked.total_amount !== 'number' && typeof checked.total_amount !== 'string') ||
+    normalizeEsewaAmount(String(checked.total_amount)) !== expectedAmount
+  ) {
+    throw new AppError('VALIDATION_ERROR', 'eSewa status does not match the pending payment', 400);
+  }
+  if (checked.status !== 'COMPLETE') {
+    return {
+      payment_id: payment.id,
+      subscription_id: payment.subscription_id,
+      payment_status: payment.status,
+      subscription_status: payment.subscription.status,
+      verified: false,
+    };
+  }
+
+  const now = new Date();
+  const updated = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.subscriptionPayment.updateMany({
+      where: { id: payment.id, status: 'pending' },
+      data: {
+        status: 'paid',
+        reference: String(checked.ref_id ?? callback.transaction_code ?? transactionUuid),
+        provider_ref: checked.ref_id == null ? null : String(checked.ref_id),
+        raw_callback: callback as Prisma.InputJsonValue,
+        paid_at: now,
+      },
+    });
+
+    if (claimed.count === 1) {
+      const subscription = await tx.subscription.findUnique({
+        where: { id: payment.subscription_id },
+        select: { current_period_end: true },
+      });
+      if (!subscription) throw new AppError('NOT_FOUND', 'Subscription not found', 404);
+      const baseDate = subscription.current_period_end && subscription.current_period_end > now
+        ? new Date(subscription.current_period_end)
+        : now;
+      const currentPeriodEnd = new Date(baseDate);
+      currentPeriodEnd.setMonth(currentPeriodEnd.getMonth() + payment.period_months);
+      await tx.subscription.update({
+        where: { id: payment.subscription_id },
+        data: { status: 'active', current_period_end: currentPeriodEnd, grace_ends_at: null },
+      });
+    }
+
+    return tx.subscriptionPayment.findUniqueOrThrow({
+      where: { id: payment.id },
+      include: { subscription: { select: { status: true } } },
+    });
+  });
+
+  return {
+    payment_id: updated.id,
+    subscription_id: updated.subscription_id,
+    payment_status: updated.status,
+    subscription_status: updated.subscription.status,
+    verified: updated.status === 'paid',
+  };
+}
+
 /**
  * Initiates eSewa payment for a subscription renewal.
  * Computes amount from plan price, creates pending subscription payment, returns eSewa form fields.
@@ -382,6 +585,12 @@ export async function initiateSubscriptionEsewa(
 ): Promise<InitiateSubscriptionEsewaResult> {
   if (!actor.organization_id) {
     throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
+  }
+
+  const productCode = env.ESEWA_PRODUCT_CODE;
+  const secretKey = env.ESEWA_SECRET_KEY;
+  if (!productCode || !secretKey) {
+    throw new AppError('INTERNAL_ERROR', 'Platform eSewa not configured', 500);
   }
 
   // Get the organization's subscription
@@ -413,7 +622,7 @@ export async function initiateSubscriptionEsewa(
   const amount = monthlyPrice.mul(periodMonths);
 
   // Generate transaction UUID
-  const transactionUuid = `sub_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const transactionUuid = `sub-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
   // Create pending subscription payment
   await prisma.subscriptionPayment.create({
@@ -429,22 +638,14 @@ export async function initiateSubscriptionEsewa(
     },
   });
 
-  // Get platform eSewa settings from environment
-  const productCode = process.env.ESEWA_PRODUCT_CODE;
-  const secretKey = process.env.ESEWA_SECRET_KEY;
-  const isTestMode = process.env.ESEWA_TEST_MODE !== 'false';
-  const formUrl = isTestMode
+  const formUrl = env.ESEWA_FORM_URL ?? (env.ESEWA_TEST_MODE
     ? 'https://rc-epay.esewa.com.np/api/epay/main/v2/form'
-    : 'https://epay.esewa.com.np/api/epay/main/v2/form';
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-
-  if (!productCode || !secretKey) {
-    throw new AppError('INTERNAL_ERROR', 'Platform eSewa not configured', 500);
-  }
+    : 'https://epay.esewa.com.np/api/epay/main/v2/form');
+  const frontendUrl = env.FRONTEND_URL;
 
   // Prepare eSewa form fields
   const formFields = {
-    amount: '0.00', // No tax for subscriptions
+    amount: amount.toFixed(2),
     tax_amount: '0.00',
     total_amount: amount.toFixed(2),
     transaction_uuid: transactionUuid,
@@ -458,24 +659,13 @@ export async function initiateSubscriptionEsewa(
   };
 
   // Calculate signature
-  const signedFieldNames = [
-    'amount',
-    'tax_amount',
-    'total_amount',
-    'transaction_uuid',
-    'product_code',
-    'product_service_charge',
-    'product_delivery_charge',
-    'success_url',
-    'failure_url',
-  ].join(',');
+  const signedFieldNames = 'total_amount,transaction_uuid,product_code';
 
   const signatureString = signedFieldNames
     .split(',')
     .map((field) => `${field}=${formFields[field as keyof typeof formFields]}`)
     .join(',');
 
-  const { createHmac } = await import('node:crypto');
   const signature = createHmac('sha256', secretKey)
     .update(signatureString)
     .digest('base64');
