@@ -49,7 +49,6 @@ export function CategoriesTable({
           <TableRow>
             <TableHead className="w-10">Order</TableHead>
             <TableHead>Name</TableHead>
-            <TableHead>Description</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
@@ -59,7 +58,6 @@ export function CategoriesTable({
             <TableRow key={i}>
               <TableCell><Skeleton className="h-4 w-16" /></TableCell>
               <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-48" /></TableCell>
               <TableCell><Skeleton className="h-4 w-20" /></TableCell>
               <TableCell><Skeleton className="h-4 w-24" /></TableCell>
             </TableRow>
@@ -90,7 +88,6 @@ export function CategoriesTable({
           <TableRow>
             <TableHead className="w-10">Order</TableHead>
             <TableHead>Name</TableHead>
-            <TableHead>Description</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
@@ -100,7 +97,6 @@ export function CategoriesTable({
             <TableRow key={category.id}>
               <TableCell className="font-mono text-sm">{category.displayOrder}</TableCell>
               <TableCell className="font-medium">{category.name}</TableCell>
-              <TableCell className="text-muted-foreground max-w-[300px] truncate">{category.description ?? '—'}</TableCell>
               <TableCell>
                 <Badge variant="secondary" className={category.isActive 
                   ? 'bg-[var(--status-ready-bg)] text-[var(--status-ready)]' 

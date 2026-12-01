@@ -1,21 +1,23 @@
 'use client'
 
-import { useMemo, Suspense } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { CheckCircle, Loader2, ArrowLeft, AlertCircle } from 'lucide-react'
+import { CheckCircle, Loader2, ArrowLeft, AlertCircle, Clock } from 'lucide-react'
+import { verifySubscriptionEsewa } from '@/features/subscription/services/subscription.api'
 
-function VerifyingFallback() {
+type VerificationState = 'verifying' | 'verified' | 'pending' | 'failed'
+
+function VerificationFallback() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md">
         <CardContent className="py-12 text-center">
-          <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-6">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-          </div>
-          <h2 className="text-xl font-bold mb-2">Processing Payment</h2>
-          <p className="text-muted-foreground">Please wait while we process your payment...</p>
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary mb-4" />
+          <h2 className="text-xl font-bold mb-2">Verifying subscription payment</h2>
+          <p className="text-muted-foreground">Please wait while we confirm the transaction.</p>
         </CardContent>
       </Card>
     </div>
@@ -25,82 +27,66 @@ function VerifyingFallback() {
 function EsewaSuccessContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
+  const queryClient = useQueryClient()
+  const encodedData = searchParams.get('data')
+  const [attempt, setAttempt] = useState(0)
+  const [state, setState] = useState<VerificationState>('verifying')
+  const [message, setMessage] = useState('')
 
-  // Derive the result from the callback query params during render instead of
-  // storing it in state from an effect.
-  const { status, error } = useMemo<{
-    status: 'success' | 'failed'
-    error: string | null
-  }>(() => {
-    const encoded = searchParams.get('data')
-    const callbackStatus = searchParams.get('status')
+  useEffect(() => {
+    let current = true
+    if (!encodedData) {
+      setState('failed')
+      setMessage('The payment response is missing.')
+      return () => { current = false }
+    }
 
-    // For Phase 2, we don't verify eSewa here (outlet eSewa removed).
-    // In Phase 3, this will be repurposed for subscription eSewa verification.
-    if (encoded) {
-      try {
-        const callback = JSON.parse(atob(encoded)) as Record<string, string>
-        if (callback.status === 'COMPLETE' || callbackStatus === 'COMPLETE' || callbackStatus === 'SUCCESS') {
-          return { status: 'success', error: null }
-        }
-        return { status: 'failed', error: 'Payment was not successful' }
-      } catch {
-        return { status: 'failed', error: 'Invalid payment callback' }
+    setState('verifying')
+    setMessage('')
+    verifySubscriptionEsewa({ data: encodedData }).then(async (result) => {
+      if (!current) return
+      await queryClient.invalidateQueries({ queryKey: ['subscription', 'payments'] })
+      if (result.verified) {
+        setState('verified')
+        await queryClient.invalidateQueries({ queryKey: ['subscription'] })
+      } else {
+        setState('pending')
+        setMessage('eSewa has not confirmed the payment yet. Your subscription will update after confirmation.')
       }
-    }
+    }).catch((error: unknown) => {
+      if (!current) return
+      setState('failed')
+      setMessage(error instanceof Error ? error.message : 'We could not verify the payment.')
+    })
 
-    if (callbackStatus === 'COMPLETE' || callbackStatus === 'SUCCESS') {
-      return { status: 'success', error: null }
-    }
+    return () => { current = false }
+  }, [attempt, encodedData, queryClient])
 
-    return { status: 'failed', error: 'Payment verification not available' }
-  }, [searchParams])
-
-  if (status === 'success') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background px-4 py-12">
-        <Card className="w-full max-w-md">
-          <CardContent className="py-12 text-center">
-            <div className="mx-auto h-16 w-16 rounded-full bg-green-100 flex items-center justify-center mb-6">
-              <CheckCircle className="h-8 w-8 text-green-600" />
-            </div>
-            <h2 className="text-2xl font-bold mb-2">Payment Successful!</h2>
-            <p className="text-muted-foreground mb-6">Your payment has been processed successfully.</p>
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              <Button className="flex-1" onClick={() => router.push('/')}>
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back to Home
-              </Button>
-              <Button variant="outline" className="flex-1" onClick={() => router.push('/m/')}>
-                Continue Ordering
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
+  const isVerified = state === 'verified'
+  const isPending = state === 'pending'
+  const isVerifying = state === 'verifying'
+  const Icon = isVerified ? CheckCircle : isPending ? Clock : isVerifying ? Loader2 : AlertCircle
+  const iconClass = isVerified ? 'bg-green-100 text-green-600' : isPending ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-600'
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4 py-12">
       <Card className="w-full max-w-md">
         <CardContent className="py-12 text-center">
-          <div className="mx-auto h-16 w-16 rounded-full bg-red-100 flex items-center justify-center mb-6">
-            <AlertCircle className="h-8 w-8 text-red-600" />
+          <div className={`mx-auto h-16 w-16 rounded-full flex items-center justify-center mb-6 ${iconClass}`}>
+            <Icon className={`h-8 w-8 ${isVerifying ? 'animate-spin' : ''}`} />
           </div>
-          <h2 className="text-2xl font-bold mb-2">Payment Verification Failed</h2>
+          <h2 className="text-2xl font-bold mb-2">
+            {isVerified ? 'Subscription payment verified' : isPending ? 'Payment confirmation pending' : isVerifying ? 'Verifying payment' : 'Payment verification failed'}
+          </h2>
           <p className="text-muted-foreground mb-6">
-            {error || 'We could not verify your payment. Please try again or contact support.'}
+            {message || (isVerified ? 'Your subscription has been updated.' : 'Checking the transaction with eSewa.')}
           </p>
-
           <div className="flex flex-col sm:flex-row gap-3">
-            <Button variant="outline" onClick={() => router.refresh()}>
-              Try Again
-            </Button>
-            <Button onClick={() => router.push('/')}>
+            {isPending && <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>Check again</Button>}
+            {!isVerified && !isPending && <Button variant="outline" onClick={() => setAttempt((value) => value + 1)} disabled={isVerifying}>Retry verification</Button>}
+            <Button onClick={() => router.push('/dashboard/owner/subscription')}>
               <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Home
+              Subscription
             </Button>
           </div>
         </CardContent>
@@ -111,7 +97,7 @@ function EsewaSuccessContent() {
 
 export default function EsewaSuccessPage() {
   return (
-    <Suspense fallback={<VerifyingFallback />}>
+    <Suspense fallback={<VerificationFallback />}>
       <EsewaSuccessContent />
     </Suspense>
   )

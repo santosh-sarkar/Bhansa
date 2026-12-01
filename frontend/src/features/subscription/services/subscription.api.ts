@@ -1,14 +1,9 @@
 import { api, type ApiResult } from '@/lib/apiClient'
 
-interface SuccessEnvelope<T> {
-  success: boolean
-  data: T
-}
-
-async function unwrap<T>(promise: Promise<ApiResult<SuccessEnvelope<T>>>): Promise<T> {
+async function unwrap<T>(promise: Promise<ApiResult<T>>): Promise<T> {
   const result = await promise
   if (result.error) throw new Error(result.error.message)
-  return result.data.data
+  return result.data
 }
 
 export interface SubscriptionPlan {
@@ -44,7 +39,7 @@ export interface SubscriptionDetail {
 }
 
 export async function fetchSubscription(): Promise<SubscriptionDetail> {
-  const result = await unwrap(api.get<SuccessEnvelope<{ subscription: SubscriptionDetail }>>('/subscription'))
+  const result = await unwrap(api.get<{ subscription: SubscriptionDetail }>('/plans/subscription'))
   return result.subscription
 }
 
@@ -66,7 +61,8 @@ export interface CustomPlanRequestResponse {
 }
 
 export async function submitCustomPlanRequest(data: CustomPlanRequestInput): Promise<CustomPlanRequestResponse> {
-  return unwrap(api.post<SuccessEnvelope<CustomPlanRequestResponse>>('/subscription/custom-plan-request', data))
+  const result = await unwrap(api.post<{ lead: CustomPlanRequestResponse }>('/plans/subscription/custom-plan-request', data))
+  return result.lead
 }
 
 export interface SubscriptionEsewaInitiateInput {
@@ -79,7 +75,19 @@ export interface SubscriptionEsewaInitiateResult {
 }
 
 export async function initiateSubscriptionEsewa(data: SubscriptionEsewaInitiateInput): Promise<SubscriptionEsewaInitiateResult> {
-  return unwrap(api.post<SuccessEnvelope<SubscriptionEsewaInitiateResult>>('/subscription/payments/esewa/initiate', data))
+  return unwrap(api.post<SubscriptionEsewaInitiateResult>('/subscription/payments/esewa/initiate', data))
+}
+
+export interface SubscriptionEsewaVerifyResult {
+  payment_id: string
+  subscription_id: string
+  payment_status: string
+  subscription_status: string
+  verified: boolean
+}
+
+export async function verifySubscriptionEsewa(data: { data: string }): Promise<SubscriptionEsewaVerifyResult> {
+  return unwrap(api.post<SubscriptionEsewaVerifyResult>('/subscription/payments/esewa/verify', data))
 }
 
 export interface SubscriptionPaymentListResponse {
@@ -111,5 +119,8 @@ export async function fetchSubscriptionPayments(params?: {
   if (params?.page) searchParams.set('page', String(params.page))
   if (params?.limit) searchParams.set('limit', String(params.limit))
   const query = searchParams.toString()
-  return unwrap(api.get<SuccessEnvelope<{ data: SubscriptionPaymentListResponse[]; pagination: Pagination }>>(`/subscription/payments${query ? `?${query}` : ''}`))
+  const result = await api.get<SubscriptionPaymentListResponse[]>(`/subscription/payments${query ? `?${query}` : ''}`)
+  if (result.error) throw new Error(result.error.message)
+  if (!result.pagination) throw new Error('Subscription payment response did not include pagination')
+  return { data: result.data, pagination: result.pagination }
 }

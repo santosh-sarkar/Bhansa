@@ -192,29 +192,25 @@ Jobs must be idempotent and safe to retry.
 
 ## 8. Payments
 
-### 8.1 Customer payments with eSewa (ePay v2)
+### 8.1 Restaurant bill payments
 
-Based on the official ePay v2 documentation. **Before coding PAY-003 to PAY-006, re-read https://developer.esewa.com.np and confirm every field name, URL and rule. If anything differs, ask the user.**
-
-- Each outlet stores its own eSewa **product code** and **secret key**, encrypted at rest (PD-011, PD-012). Test mode uses eSewa's sandbox endpoints; production uses the live endpoints. Endpoint URLs are config values, not hardcoded.
-- Flow:
-  1. Server creates a `payments` row (`pending`) with a unique `transaction_uuid`.
-  2. Server builds the form fields and an **HMAC-SHA256 signature, base64-encoded**, over the `signed_field_names` values (documented signed fields are `total_amount`, `transaction_uuid`, `product_code`, in that order).
-  3. Browser posts the form to eSewa's ePay v2 form endpoint.
-  4. eSewa redirects the customer to our success or failure URL; the success redirect carries a base64 JSON `data` value that has its own signature.
-  5. Server verifies that response signature using the signed fields it lists, checks the amount, transaction id and product code against the pending payment, **then calls eSewa's status check API** before marking the payment succeeded.
-- A redirect is **not** proof of payment. If the status check times out, leave the payment `pending` and let the reconcile job retry.
-- All steps are idempotent. A repeated callback must not create duplicate payments or close a session twice.
-- Success and failure URLs point to the frontend; the frontend calls the backend verify endpoint (see `API.md`).
-- Never log secret keys or full signatures.
+Restaurant bills are paid by cash recorded by staff. Per-outlet eSewa accounts, credentials, and gateway callbacks are out of scope (D-085).
 
 ### 8.2 Cash payments
 
 Staff with `payment.record` records the amount received; the bill is marked paid and the session closes.
 
-### 8.3 SaaS subscription payments
+### 8.3 SaaS subscription payments with eSewa (ePay v2)
 
-Manual in v1 (D-019, PD-013): owner pays, submits a reference, Super Admin approves, subscription period extends.
+The platform accepts one-time eSewa renewal payments initiated by the Owner (D-086). It does not charge recurring payments.
+
+- Platform product code and secret key come from environment configuration. Test and production form/status URLs are configurable.
+- Server creates a pending subscription payment with a unique alphanumeric/hyphen `transaction_uuid`.
+- The browser posts the server-generated form to eSewa. The request signature is HMAC-SHA256, base64-encoded, over `total_amount,transaction_uuid,product_code` in that order.
+- eSewa redirects with a base64 JSON `data` response. The browser forwards that data to the backend; it never decides payment success from callback fields.
+- Backend verifies the response signature, amount, transaction UUID, and product code against the pending record, then calls the eSewa status check API. Only `COMPLETE` marks payment paid and extends the subscription, atomically and idempotently.
+- A redirect is not proof of payment. If status is still pending or the status API is unavailable, leave payment pending; the Owner can retry verification.
+- Never log secret keys or full signatures.
 
 ---
 

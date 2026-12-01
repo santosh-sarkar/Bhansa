@@ -116,7 +116,7 @@ IDs are used by `TASK.md` and tests.
 - GST-04 Guest orders start as **pending confirmation** and are invisible to the kitchen until a waiter confirms.
 - GST-05 Guest sees live status: pending confirmation, placed, preparing, ready, served.
 - GST-06 Guest can add more orders to the same session.
-- GST-07 Guest can request the bill and pay by eSewa, or ask the waiter for cash.
+- GST-07 Guest can request the bill and pay by cash through staff. Restaurant outlet eSewa is out of scope (D-085).
 - GST-08 Public endpoints are rate limited per IP, QR token and session.
 
 ### 6.5 Staff order handling (ORD)
@@ -142,9 +142,7 @@ IDs are used by `TASK.md` and tests.
 ### 6.7 Billing and payments (PAY)
 - PAY-01 Bill per table session: subtotal, VAT, service charge, discount (needs permission), total.
 - PAY-02 Cash payment recorded by staff; closes the session and frees the table.
-- PAY-03 eSewa payment using the restaurant's own merchant credentials (stored encrypted).
-- PAY-04 eSewa result is trusted only after signature verification and status check; processing is idempotent.
-- PAY-05 Pending eSewa payments are reconciled by a background job.
+- PAY-03 Restaurant bills are paid by cash recorded by staff; per-outlet eSewa is out of scope (D-085).
 - PAY-06 Printable invoice (PD-007).
 
 ### 6.8 Analytics (ANA)
@@ -156,6 +154,7 @@ IDs are used by `TASK.md` and tests.
 - SUB-01 Owner sees plan, status, trial end, usage versus limits.
 - SUB-02 Trial expiry job: trialing → grace → suspended, with reminder emails.
 - SUB-03 Custom plan contact form creates a lead.
+- SUB-04 Owner can initiate a one-time eSewa renewal. The backend verifies the signed callback and eSewa status before applying payment and extending the subscription exactly once (D-086).
 - SUB-04 Owner submits a renewal payment reference; Super Admin approves (PD-013).
 
 ### 6.10 Super Admin (ADM)

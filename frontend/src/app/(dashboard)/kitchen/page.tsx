@@ -5,19 +5,13 @@ import { useQuery } from '@tanstack/react-query'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { Clock, AlertTriangle, CheckCircle, Loader2, MoreHorizontal } from 'lucide-react'
+import { Clock, CheckCircle, Loader2, MoreHorizontal } from 'lucide-react'
 
-import { api } from '@/lib/apiClient'
 import { formatDate } from '@/lib/utils'
 import { useAuthStore } from '@/store/authStore'
 import { useSocketConnectionState } from '@/lib/socket'
 import { useNow } from '@/hooks/useNow'
-
-interface KitchenStats {
-  orders: { pending: number; preparing: number; ready: number; total: number }
-  items: { pending: number; preparing: number; ready: number }
-  lowStock: number
-}
+import { fetchKitchenBoard } from '@/features/kitchen/services/kitchen.api'
 
 interface KitchenOrder {
   id: string
@@ -37,18 +31,19 @@ interface KitchenOrderItem {
   notes: string | null
 }
 
-async function fetchKitchenStats(): Promise<KitchenStats> {
-  const outletId = useAuthStore.getState().getCurrentOutletId()
-  const result = await api.get<KitchenStats>(`/kitchen/stats?outlet_id=${outletId}`)
-  if (result.error) throw new Error(result.error.message)
-  return result.data!
-}
-
 async function fetchKitchenOrders(): Promise<KitchenOrder[]> {
-  const outletId = useAuthStore.getState().getCurrentOutletId()
-  const result = await api.get<{ data: KitchenOrder[] }>(`/kitchen/orders?outlet_id=${outletId}`)
-  if (result.error) throw new Error(result.error.message)
-  return result.data?.data ?? []
+  const result = await fetchKitchenBoard()
+  return result.orders.map((order) => ({
+    id: order.id,
+    order_number: order.orderNumber,
+    table: order.tableLabel ? { label: order.tableLabel } : null,
+    status: order.status,
+    created_at: order.createdAt,
+    items: order.items.map((item) => ({
+      id: item.id, menu_item_id: '', item_name: item.name,
+      quantity: item.quantity, status: item.status, notes: item.notes,
+    })),
+  }))
 }
 
 const statusColors: Record<string, string> = {
@@ -85,13 +80,6 @@ export default function KitchenDashboard() {
   const connectionState = useSocketConnectionState()
   const [autoRefresh, setAutoRefresh] = useState(true)
   const now = useNow(30_000)
-
-  const { data: stats } = useQuery({
-    queryKey: ['kitchen', 'stats', outletId],
-    queryFn: fetchKitchenStats,
-    enabled: !!outletId,
-    refetchInterval: 30000,
-  })
 
   const { data: ordersData, isLoading: ordersLoading, refetch: refetchOrders } = useQuery({
     queryKey: ['kitchen', 'orders', outletId],
@@ -135,12 +123,12 @@ export default function KitchenDashboard() {
   return (
     <div className="space-y-6 bg-kds-background min-h-screen">
       {/* Header Stats */}
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-3">
         <Card className="bg-kds-surface border-kds-border">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-sm text-kds-muted">Pending</p>
-              <p className="text-3xl font-bold text-blue-400">{stats?.orders.pending ?? 0}</p>
+              <p className="text-3xl font-bold text-blue-400">{pendingOrders.length}</p>
             </div>
             <Clock className="h-12 w-12 text-blue-500/50" />
           </CardContent>
@@ -149,7 +137,7 @@ export default function KitchenDashboard() {
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-sm text-kds-muted">Preparing</p>
-              <p className="text-3xl font-bold text-yellow-400">{stats?.orders.preparing ?? 0}</p>
+              <p className="text-3xl font-bold text-yellow-400">{preparingOrders.length}</p>
             </div>
             <Loader2 className="h-12 w-12 text-yellow-500/50 animate-spin" />
           </CardContent>
@@ -158,18 +146,9 @@ export default function KitchenDashboard() {
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-sm text-kds-muted">Ready</p>
-              <p className="text-3xl font-bold text-green-400">{stats?.orders.ready ?? 0}</p>
+              <p className="text-3xl font-bold text-green-400">{readyOrders.length}</p>
             </div>
             <CheckCircle className="h-12 w-12 text-green-500/50" />
-          </CardContent>
-        </Card>
-        <Card className="bg-kds-surface border-kds-border">
-          <CardContent className="flex items-center justify-between p-4">
-            <div>
-              <p className="text-sm text-kds-muted">Low Stock</p>
-              <p className="text-3xl font-bold text-red-400">{stats?.lowStock ?? 0}</p>
-            </div>
-            <AlertTriangle className="h-12 w-12 text-red-500/50" />
           </CardContent>
         </Card>
       </div>

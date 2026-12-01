@@ -26,7 +26,6 @@ const optionSchema = z.object({
   kind: z.enum(['variant', 'addon']),
   priceDelta: z.number(),
   isActive: z.boolean().optional(),
-  displayOrder: z.number().min(0).optional(),
 })
 
 type OptionForm = z.infer<typeof optionSchema>
@@ -43,10 +42,11 @@ export function OptionDialog() {
 
   const mutation = useMutation({
     mutationFn: (data: OptionForm) => 
-      isEditing ? updateMenuItemOption(editingOption!.option.id, data) : createMenuItemOption(menuItemId, data),
+      isEditing ? updateMenuItemOption(menuItemId, editingOption!.option.id, data) : createMenuItemOption(menuItemId, data),
     onSuccess: () => {
       setError(null)
       queryClient.invalidateQueries({ queryKey: ['menu', 'items'] })
+      queryClient.invalidateQueries({ queryKey: ['menu', 'options', menuItemId] })
       if (isEditing) closeEditOption()
       else closeCreateOption()
     },
@@ -60,7 +60,6 @@ export function OptionDialog() {
       kind: editingOption?.option.kind ?? 'variant',
       priceDelta: editingOption?.option.priceDelta ?? 0,
       isActive: editingOption?.option.isActive ?? true,
-      displayOrder: editingOption?.option.displayOrder ?? 0,
     },
   })
 
@@ -97,15 +96,9 @@ export function OptionDialog() {
                 <option value="addon">Addon</option>
               </select>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="priceDelta">Price Delta (Rs)</Label>
-                <Input id="priceDelta" type="number" step="0.01" {...register('priceDelta', { valueAsNumber: true })} disabled={mutation.isPending} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="displayOrder">Display Order</Label>
-                <Input id="displayOrder" type="number" min="0" {...register('displayOrder', { valueAsNumber: true })} disabled={mutation.isPending} />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="priceDelta">Price Delta (Rs)</Label>
+              <Input id="priceDelta" type="number" step="0.01" {...register('priceDelta', { valueAsNumber: true })} disabled={mutation.isPending} />
             </div>
             <div className="flex items-center gap-2">
               <input type="checkbox" id="isActive" {...register('isActive')} disabled={mutation.isPending} />

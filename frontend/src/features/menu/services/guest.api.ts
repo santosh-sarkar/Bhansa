@@ -138,6 +138,6 @@ export async function fetchGuestOrder(orderId: string): Promise<OrderResponse> {
 }
 
 export async function requestBill(): Promise<void> {
-  const result = await api.post('/public/sessions/request-bill')
+  const result = await api.post('/public/sessions/current/bill-request', {})
   if (result.error) throw new Error(result.error.message)
 }

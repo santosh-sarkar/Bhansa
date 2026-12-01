@@ -23,7 +23,6 @@ import { createCategory, updateCategory, type Category, type CreateCategoryInput
 
 const categorySchema = z.object({
   name: z.string().min(1, 'Name is required').max(100),
-  description: z.string().max(500).optional(),
   displayOrder: z.number().min(0).optional(),
 })
 
@@ -57,7 +56,6 @@ export function CategoryDialog({ categories }: CategoryDialogProps) {
     resolver: zodResolver(categorySchema),
     defaultValues: {
       name: editingCategory?.name ?? '',
-      description: editingCategory?.description ?? '',
       displayOrder: editingCategory?.displayOrder ?? 0,
     },
   })
@@ -81,10 +79,6 @@ export function CategoryDialog({ categories }: CategoryDialogProps) {
               <Label htmlFor="name">Name</Label>
               <Input id="name" {...register('name')} disabled={mutation.isPending} aria-invalid={!!errors.name} />
               {errors.name && <p className="text-sm text-destructive" role="alert">{errors.name.message}</p>}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Input id="description" {...register('description')} placeholder="Optional" disabled={mutation.isPending} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="displayOrder">Display Order</Label>

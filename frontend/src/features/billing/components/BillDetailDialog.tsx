@@ -311,7 +311,6 @@ export function BillDetailDialog({ billId, onClose }: BillDetailDialogProps) {
                 <SelectContent>
                   <SelectItem value="cash">Cash</SelectItem>
                   <SelectItem value="card">Card</SelectItem>
-                  <SelectItem value="esewa">eSewa</SelectItem>
                   <SelectItem value="khalti">Khalti</SelectItem>
                   <SelectItem value="fonepay">Fonepay</SelectItem>
                   <SelectItem value="bank">Bank Transfer</SelectItem>

@@ -1,4 +1,4 @@
-import { api } from '@/lib/apiClient'
+import { api, apiClient } from '@/lib/apiClient'
 
 export type OrderStatus = 'pending_confirmation' | 'placed' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled'
 
@@ -170,21 +170,75 @@ export async function fetchOrders(params?: ListOrdersParams): Promise<OrderListR
   if (params?.dateTo) searchParams.set('date_to', params.dateTo)
   if (params?.sessionId) searchParams.set('session_id', params.sessionId)
 
-  const result = await api.get<OrderListResponse>(`/orders?${searchParams.toString()}`)
+  const result = await api.get<Array<Record<string, unknown>>>(`/orders?${searchParams.toString()}`)
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  if (!result.pagination) throw new Error('Order response did not include pagination')
+  return {
+    data: result.data.map((row) => ({
+      id: String(row.id),
+      orderNumber: Number(row.order_number),
+      orderType: String(row.order_type),
+      status: row.status as OrderStatus,
+      tableId: row.table_id == null ? null : String(row.table_id),
+      tableLabel: row.table_label == null ? null : String(row.table_label),
+      sessionId: row.session_id == null ? null : String(row.session_id),
+      subtotal: String(row.subtotal),
+      taxAmount: String(row.tax_amount),
+      discountAmount: String(row.discount_amount),
+      totalAmount: String(row.total),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at ?? row.created_at),
+    })),
+    meta: result.pagination,
+  }
 }
 
 export async function fetchOrder(orderId: string): Promise<OrderDetail> {
-  const result = await api.get<{ order: OrderDetail }>(`/orders/${orderId}`)
+  const result = await api.get<Record<string, unknown>>(`/orders/${orderId}`)
   if (result.error) throw new Error(result.error.message)
-  return result.data!.order
+  const row = result.data!
+  return {
+    id: String(row.id),
+    orderNumber: Number(row.order_number),
+    orderType: String(row.order_type),
+    status: row.status as OrderStatus,
+    tableId: row.table_id == null ? null : String(row.table_id),
+    tableLabel: row.table_label == null ? null : String(row.table_label),
+    sessionId: row.session_id == null ? null : String(row.session_id),
+    subtotal: String(row.subtotal),
+    taxAmount: String(row.tax_amount),
+    discountAmount: String(row.discount_amount),
+    totalAmount: String(row.total),
+    notes: row.notes == null ? null : String(row.notes),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at ?? row.created_at),
+    confirmedAt: row.confirmed_at == null ? null : String(row.confirmed_at),
+    confirmedBy: row.confirmed_by == null ? null : String(row.confirmed_by),
+    items: Array.isArray(row.items) ? row.items.map((value) => {
+      const item = value as Record<string, unknown>
+      return {
+        id: String(item.id),
+        menuItemId: String(item.menu_item_id),
+        menuItemName: String(item.item_name),
+        quantity: Number(item.quantity),
+        unitPrice: String(item.unit_price),
+        lineTotal: String(item.line_total),
+        status: item.status as OrderStatus,
+        options: Array.isArray(item.options) ? item.options as OrderItemOption[] : [],
+        notes: item.notes == null ? null : String(item.notes),
+      }
+    }) : [],
+  }
 }
 
 export async function createStaffOrder(data: CreateStaffOrderInput): Promise<CreateStaffOrderResponse> {
-  const result = await api.post<CreateStaffOrderResponse>('/orders', data)
+  const result = await api.post<{ order: CreateStaffOrderResponse }>('/orders', {
+    table_id: data.tableId,
+    items: data.items,
+    ...(data.notes ? { notes: data.notes } : {}),
+  })
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return result.data!.order
 }
 
 export async function confirmOrder(orderId: string): Promise<ConfirmOrderResponse> {
@@ -206,7 +260,10 @@ export async function updateOrderStatus(orderId: string, data: UpdateOrderStatus
 }
 
 export async function cancelOrder(orderId: string, data: CancelOrderInput): Promise<CancelOrderResponse> {
-  const result = await api.patch<CancelOrderResponse>(`/orders/${orderId}/cancel`, data)
+  const result = await apiClient<CancelOrderResponse>(`/orders/${orderId}`, {
+    method: 'DELETE',
+    body: JSON.stringify(data),
+  })
   if (result.error) throw new Error(result.error.message)
   return result.data!
 }

@@ -11,13 +11,9 @@ import { formatCurrency, formatCompactCurrency } from '@/lib/utils'
 import { useAuthStore } from '@/store/authStore'
 
 interface ManagerStats {
-  outlets: { total: number; active: number }
-  staff: { total: number; active: number }
-  revenue: { today: number; thisWeek: number; thisMonth: number; lastMonth: number }
-  orders: { today: number; thisWeek: number; thisMonth: number; active: number }
-  menu: { categories: number; items: number; active: number }
-  inventory: { lowStock: number; outOfStock: number }
-  tables: { total: number; occupied: number; free: number }
+  revenue: { total: string }
+  orders: { total: number }
+  items: { total_sold: number }
 }
 
 async function fetchManagerStats(outletId: string): Promise<ManagerStats> {
@@ -49,22 +45,30 @@ interface LowStockItem {
   low_threshold: number
 }
 
-async function fetchActiveOrders(outletId: string): Promise<{ data: ActiveOrder[] }> {
-  const result = await api.get<{ data: ActiveOrder[] }>(`/orders?status=placed,preparing,ready&limit=10&outlet_id=${outletId}`)
+async function fetchActiveOrders(_outletId: string): Promise<{ data: ActiveOrder[] }> {
+  const result = await api.get<Array<Record<string, unknown>>>('/orders', { params: { limit: 100 } })
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return { data: result.data.filter((order) => ['pending_confirmation', 'placed', 'preparing', 'ready'].includes(String(order.status))).slice(0, 10).map((order) => ({
+    id: String(order.id), order_number: Number(order.order_number), table: order.table_label ? { label: String(order.table_label) } : null,
+    status: String(order.status), total: Number(order.total), created_at: String(order.created_at),
+  })) }
 }
 
 async function fetchActiveTables(outletId: string): Promise<{ data: ActiveTable[] }> {
-  const result = await api.get<{ data: ActiveTable[] }>(`/tables?outlet_id=${outletId}&status=occupied,needs_bill`)
+  const result = await api.get<Array<Record<string, unknown>>>(`/outlets/${outletId}/tables`, { params: { limit: 100 } })
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return { data: result.data.filter((table) => ['occupied', 'needs_bill'].includes(String(table.status))).map((table) => ({
+    id: String(table.id), label: String(table.label), seats: table.seats == null ? null : Number(table.seats), status: String(table.status),
+  })) }
 }
 
 async function fetchLowStock(outletId: string): Promise<{ data: LowStockItem[] }> {
-  const result = await api.get<{ data: LowStockItem[] }>(`/inventory/outlets/${outletId}/stock?is_low=true`)
+  const result = await api.get<{ items: Array<Record<string, unknown>> }>(`/inventory/outlets/${outletId}/stock`, { params: { is_low: true, limit: 100 } })
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return { data: result.data.items.map((item) => ({
+    id: String(item.ingredient_id), ingredient: { name: String(item.ingredient_name), unit: String(item.ingredient_unit) },
+    quantity: Number(item.quantity), low_threshold: Number(item.low_threshold),
+  })) }
 }
 
 export default function ManagerDashboard() {
@@ -111,60 +115,52 @@ export default function ManagerDashboard() {
     )
   }
 
+  const ordersList = activeOrders?.data ?? []
+  const tablesList = activeTables?.data ?? []
+  const lowStockList = lowStock?.data ?? []
+
   const statCards = [
     {
       title: 'Active Tables',
-      value: `${stats?.tables?.occupied ?? 0} / ${stats?.tables?.total ?? 0}`,
-      subtitle: `${stats?.tables?.free ?? 0} free`,
+      value: tablesList.length,
+      subtitle: 'Occupied or needs bill',
       icon: Grid,
       color: 'text-blue-600 bg-blue-100',
       href: routes.managerTables,
     },
     {
       title: 'Orders Today',
-      value: stats?.orders?.today ?? 0,
-      subtitle: `Active: ${stats?.orders?.active ?? 0}`,
+      value: stats?.orders?.total ?? 0,
+      subtitle: `Active: ${ordersList.length}`,
       icon: ClipboardList,
       color: 'text-green-600 bg-green-100',
       href: routes.managerOrders,
     },
     {
       title: 'Revenue Today',
-      value: formatCurrency(stats?.revenue?.today ?? 0),
-      subtitle: `This week: ${formatCompactCurrency(stats?.revenue?.thisWeek ?? 0)}`,
+      value: formatCurrency(stats?.revenue?.total ?? 0),
+      subtitle: 'Revenue for current day',
       icon: DollarSign,
       color: 'text-purple-600 bg-purple-100',
       href: routes.managerAnalytics,
     },
     {
-      title: 'Menu Items',
-      value: stats?.menu?.active ?? 0,
-      subtitle: `${stats?.menu?.categories ?? 0} categories`,
+      title: 'Items Sold Today',
+      value: stats?.items?.total_sold ?? 0,
+      subtitle: 'Items sold today',
       icon: Utensils,
       color: 'text-orange-600 bg-orange-100',
-      href: routes.managerMenu,
+      href: routes.managerAnalytics,
     },
     {
       title: 'Low Stock',
-      value: stats?.inventory?.lowStock ?? 0,
-      subtitle: `${stats?.inventory?.outOfStock ?? 0} out`,
+      value: lowStockList.length,
+      subtitle: 'Ingredients below threshold',
       icon: AlertTriangle,
-      color: stats?.inventory?.lowStock ? 'text-red-600 bg-red-100' : 'text-gray-600 bg-gray-100',
+      color: lowStockList.length ? 'text-red-600 bg-red-100' : 'text-gray-600 bg-gray-100',
       href: routes.managerInventory,
     },
-    {
-      title: 'Staff On Duty',
-      value: stats?.staff?.active ?? 0,
-      subtitle: 'Active staff',
-      icon: Users,
-      color: 'text-pink-600 bg-pink-100',
-      href: routes.managerStaff,
-    },
   ]
-
-  const ordersList = activeOrders?.data ?? []
-  const tablesList = activeTables?.data ?? []
-  const lowStockList = lowStock?.data ?? []
 
   return (
     <div className="space-y-6">
@@ -180,7 +176,7 @@ export default function ManagerDashboard() {
       </div>
 
       {/* Stat Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {statCards.map((stat) => (
           <Card key={stat.title} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => window.location.href = stat.href}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

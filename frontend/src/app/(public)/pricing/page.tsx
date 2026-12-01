@@ -24,7 +24,6 @@ const plans = [
       { text: 'QR ordering & kitchen display', included: true },
       { text: 'Inventory & recipe management', included: true },
       { text: 'Cash payments', included: true },
-      { text: 'eSewa payments', included: true },
       { text: 'Basic analytics', included: true },
       { text: 'Multi-outlet support', included: false },
       { text: 'Advanced analytics', included: false },
@@ -46,7 +45,6 @@ const plans = [
       { text: 'QR ordering & kitchen display', included: true },
       { text: 'Inventory & recipe management', included: true },
       { text: 'Cash payments', included: true },
-      { text: 'eSewa payments', included: true },
       { text: 'Full analytics dashboard', included: true },
       { text: 'Multi-outlet support', included: false },
       { text: 'Advanced analytics', included: false },
@@ -68,7 +66,6 @@ const plans = [
       { text: 'QR ordering & kitchen display', included: true },
       { text: 'Inventory & recipe management', included: true },
       { text: 'Cash payments', included: true },
-      { text: 'eSewa payments', included: true },
       { text: 'Full analytics dashboard', included: true },
       { text: 'Multi-outlet support', included: true },
       { text: 'Advanced analytics', included: true },
@@ -99,7 +96,7 @@ const faqs = [
   },
   {
     question: 'What payment methods do you accept?',
-    answer: 'We accept credit/debit cards, bank transfers, and eSewa for subscription payments.',
+    answer: 'Subscription renewals are paid through eSewa. Owners initiate each renewal; payments are not charged automatically.',
   },
   {
     question: 'Can I add more outlets to the Single Outlet plan?',
@@ -212,7 +209,7 @@ export default function PricingPage() {
                 <CreditCard className="h-7 w-7" aria-hidden="true" />
               </div>
               <h3 className="font-semibold text-lg mb-2">Payments</h3>
-              <p className="text-sm text-muted-foreground">Cash + eSewa with automatic bill generation</p>
+              <p className="text-sm text-muted-foreground">Cash payment recording with automatic bill generation</p>
             </div>
             <div className="text-center p-6">
               <div className="inline-flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 text-primary mb-4">

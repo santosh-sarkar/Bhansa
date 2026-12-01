@@ -122,8 +122,6 @@ Invitation bodies are `{ email, role, outlet_id? }`; `outlet_id` defaults to `X-
 | POST | `/public/orders` | Guest | Place order (becomes `pending_confirmation`) |
 | GET | `/public/orders/:id` | Guest | Order status (own session only) |
 | POST | `/public/sessions/current/bill-request` | Guest | Request the bill |
-| POST | `/public/payments/esewa/initiate` | Guest | Start eSewa payment for the session bill |
-| POST | `/public/payments/esewa/verify` | Guest | Verify eSewa callback data |
 
 ### Orders and sessions (O)
 | Method | Path | Auth | Purpose |
@@ -144,12 +142,9 @@ Invitation bodies are `{ email, role, outlet_id? }`; `outlet_id` defaults to `X-
 ### Payments (O)
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/payments/cash` | `payment.record` | Record cash payment |
-| POST | `/payments/esewa/initiate` | `payment.record` | Staff-initiated eSewa payment |
-| POST | `/payments/esewa/verify` | `payment.record` | Verify and finalize |
+| POST | `/bills/:billId/payment` | `payment.record` | Record payment (cash in v1) |
 | GET | `/payments` | `payment.record` | Payment list |
-| GET | `/settings/payments/esewa` | Owner | Settings (secret never returned) |
-| PUT | `/settings/payments/esewa` | Owner | Save product code and secret (encrypted) |
+| GET | `/payments/:id` | `payment.record` | Payment detail |
 
 ### Inventory (O)
 | Method | Path | Auth | Purpose |
@@ -178,9 +173,11 @@ Invitation bodies are `{ email, role, outlet_id? }`; `outlet_id` defaults to `X-
 ### Subscription
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/subscription` | `billing.manage` | Plan, status, usage vs limits |
-| POST | `/subscription/custom-plan-request` | Auth | Contact-us lead |
+| GET | `/plans/subscription` | `billing.manage` | Plan, status, usage vs limits |
+| POST | `/plans/subscription/custom-plan-request` | Auth | Contact-us lead |
 | POST | `/subscription/payments` | `billing.manage` | Submit renewal reference (PD-013) |
+| POST | `/subscription/payments/esewa/initiate` | `billing.manage` | Start platform eSewa subscription renewal |
+| POST | `/subscription/payments/esewa/verify` | `billing.manage` | Verify signed callback and eSewa status; extend once on success |
 | GET | `/subscription/payments` | `billing.manage` | History |
 
 ### Notifications (O)

@@ -6,6 +6,7 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuLabel,
@@ -264,6 +265,7 @@ function CreateOutletDialog({ onSuccess }: { onSuccess: () => void }) {
 }
 
 function OutletSwitcher() {
+  const queryClient = useQueryClient()
   const { user, hasPermission, getCurrentOutletId, getAccessibleOutletIds } = useAuthStore()
   const currentOutletId = getCurrentOutletId()
   const accessibleOutletIds = getAccessibleOutletIds()
@@ -279,6 +281,7 @@ function OutletSwitcher() {
   const switchMutation = useMutation({
     mutationFn: setActiveOutlet,
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
       refetch()
     },
   })
@@ -319,28 +322,28 @@ function OutletSwitcher() {
         <ChevronRight className="h-4 w-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64 max-h-96 overflow-auto">
-        <DropdownMenuLabel>Switch Outlet</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-
-        {outlets.data.map((outlet) => (
-          <DropdownMenuItem
-            key={outlet.id}
-            className={cn(
-              'flex items-center justify-between',
-              outlet.id === currentOutletId && 'bg-accent'
-            )}
-            onSelect={() => handleSwitch(outlet.id)}
-            disabled={outlet.id === currentOutletId || switchMutation.isPending}
-          >
-            <span className={outlet.isActive ? '' : 'text-muted-foreground'}>
-              {outlet.name}
-              {!outlet.isActive && ' (inactive)'}
-            </span>
-            {outlet.id === currentOutletId && (
-              <Check className="h-4 w-4 text-primary" />
-            )}
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Switch Outlet</DropdownMenuLabel>
+          {outlets.data.map((outlet) => (
+            <DropdownMenuItem
+              key={outlet.id}
+              className={cn(
+                'flex items-center justify-between',
+                outlet.id === currentOutletId && 'bg-accent'
+              )}
+              onSelect={() => handleSwitch(outlet.id)}
+              disabled={outlet.id === currentOutletId || switchMutation.isPending}
+            >
+              <span className={outlet.isActive ? '' : 'text-muted-foreground'}>
+                {outlet.name}
+                {!outlet.isActive && ' (inactive)'}
+              </span>
+              {outlet.id === currentOutletId && (
+                <Check className="h-4 w-4 text-primary" />
+              )}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
 
         <DropdownMenuSeparator />
         <CreateOutletDialog onSuccess={refetch} />

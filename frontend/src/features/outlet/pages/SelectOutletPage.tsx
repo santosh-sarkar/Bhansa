@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Building2, ChevronRight } from 'lucide-react'
@@ -14,6 +14,7 @@ import { getPrimaryRole, getDashboardRoute } from '@/lib/roleUtils'
 
 export default function SelectOutletPage() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const { user, hasPermission, getCurrentOutletId, getAccessibleOutletIds } = useAuthStore()
   const currentOutletId = getCurrentOutletId()
   const accessibleOutletIds = getAccessibleOutletIds()
@@ -31,6 +32,7 @@ export default function SelectOutletPage() {
   const handleSelectOutlet = async (outletId: string) => {
     try {
       await setActiveOutlet(outletId)
+      await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
       router.push(dashboardRoute)
       router.refresh()
     } catch (error) {

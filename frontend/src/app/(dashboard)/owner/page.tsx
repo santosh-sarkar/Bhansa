@@ -4,19 +4,16 @@ import { useQuery } from '@tanstack/react-query'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { Building2, Users, Utensils, DollarSign, TrendingUp, Package, ClipboardList, AlertTriangle } from 'lucide-react'
+import { Users, Utensils, DollarSign, TrendingUp, Package, ClipboardList, AlertTriangle } from 'lucide-react'
 import { routes } from '@/config/routes'
 import { api } from '@/lib/apiClient'
-import { formatCurrency, formatCompactCurrency } from '@/lib/utils'
+import { formatCurrency } from '@/lib/utils'
 import { useAuthStore } from '@/store/authStore'
 
 interface OwnerStats {
-  outlets: { total: number; active: number }
-  staff: { total: number; active: number }
-  revenue: { today: number; thisWeek: number; thisMonth: number; lastMonth: number }
-  orders: { today: number; thisWeek: number; thisMonth: number }
-  menu: { categories: number; items: number; active: number }
-  inventory: { lowStock: number; outOfStock: number }
+  revenue: { total: string }
+  orders: { total: number }
+  items: { total_sold: number }
 }
 
 interface RecentOrder {
@@ -42,15 +39,22 @@ async function fetchOwnerStats(outletId: string): Promise<OwnerStats> {
 }
 
 async function fetchRecentOrders(outletId: string): Promise<RecentOrder[]> {
-  const result = await api.get<{ data: RecentOrder[] }>(`/orders?limit=5&page=1${outletId ? `&outlet_id=${outletId}` : ''}`)
+  const result = await api.get<Array<Record<string, unknown>>>('/orders', { params: { limit: 5, page: 1, outlet_id: outletId } })
   if (result.error) throw new Error(result.error.message)
-  return result.data?.data ?? []
+  return result.data.map((order) => ({
+    id: String(order.id), order_number: Number(order.order_number),
+    table: order.table_label ? { label: String(order.table_label) } : null,
+    status: String(order.status), total: Number(order.total), created_at: String(order.created_at),
+  }))
 }
 
 async function fetchLowStock(outletId: string): Promise<LowStockItem[]> {
-  const result = await api.get<{ data: LowStockItem[] }>(`/inventory/outlets/${outletId}/stock?is_low=true`)
+  const result = await api.get<{ items: Array<Record<string, unknown>> }>(`/inventory/outlets/${outletId}/stock`, { params: { is_low: true, limit: 100 } })
   if (result.error) throw new Error(result.error.message)
-  return result.data?.data ?? []
+  return result.data.items.map((item) => ({
+    id: String(item.ingredient_id), ingredient: { name: String(item.ingredient_name), unit: String(item.ingredient_unit) },
+    quantity: Number(item.quantity), low_threshold: Number(item.low_threshold),
+  }))
 }
 
 export default function OwnerDashboard() {
@@ -95,50 +99,34 @@ export default function OwnerDashboard() {
   const statCards = [
     {
       title: 'Today\'s Revenue',
-      value: formatCurrency(stats?.revenue.today ?? 0),
-      subtitle: `This month: ${formatCompactCurrency(stats?.revenue.thisMonth ?? 0)}`,
+      value: formatCurrency(stats?.revenue.total ?? 0),
+      subtitle: 'Current day',
       icon: DollarSign,
       color: 'text-green-600 bg-green-100',
       href: routes.ownerAnalytics,
     },
     {
       title: 'Orders Today',
-      value: stats?.orders.today ?? 0,
-      subtitle: `This week: ${stats?.orders.thisWeek ?? 0}`,
+      value: stats?.orders.total ?? 0,
+      subtitle: 'Current day',
       icon: ClipboardList,
       color: 'text-blue-600 bg-blue-100',
       href: routes.ownerOrders,
     },
     {
-      title: 'Active Outlets',
-      value: `${stats?.outlets?.active ?? 0} / ${stats?.outlets?.total ?? 0}`,
-      subtitle: 'Click to manage',
-      icon: Building2,
-      color: 'text-purple-600 bg-purple-100',
-      href: routes.ownerOutlets,
-    },
-    {
-      title: 'Staff',
-      value: `${stats?.staff?.active ?? 0} / ${stats?.staff?.total ?? 0}`,
-      subtitle: 'Active / Total',
-      icon: Users,
-      color: 'text-orange-600 bg-orange-100',
-      href: routes.ownerStaff,
-    },
-    {
-      title: 'Menu Items',
-      value: stats?.menu?.active ?? 0,
-      subtitle: `${stats?.menu?.categories ?? 0} categories`,
+      title: 'Items Sold Today',
+      value: stats?.items.total_sold ?? 0,
+      subtitle: 'Current day',
       icon: Utensils,
       color: 'text-pink-600 bg-pink-100',
-      href: routes.ownerMenu,
+      href: routes.ownerAnalytics,
     },
     {
       title: 'Low Stock Alerts',
-      value: stats?.inventory?.lowStock ?? 0,
-      subtitle: `${stats?.inventory?.outOfStock ?? 0} out of stock`,
+      value: lowStock?.length ?? 0,
+      subtitle: 'Ingredients below threshold',
       icon: AlertTriangle,
-      color: stats?.inventory?.lowStock ? 'text-red-600 bg-red-100' : 'text-gray-600 bg-gray-100',
+      color: lowStock?.length ? 'text-red-600 bg-red-100' : 'text-gray-600 bg-gray-100',
       href: routes.ownerInventory,
     },
   ]
@@ -162,7 +150,7 @@ export default function OwnerDashboard() {
       </div>
 
       {/* Stat Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {statCards.map((stat) => (
           <Card key={stat.title} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => window.location.href = stat.href}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

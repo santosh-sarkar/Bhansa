@@ -203,11 +203,35 @@ async function handleResponse<T>(response: Response): Promise<ApiResult<T>> {
   // Unwrap SuccessEnvelope if present
   const isEnvelope = isJson && body && typeof body === 'object' && 'success' in body && body.success === true
   const unwrappedBody = isEnvelope ? (body as SuccessEnvelope<T>).data : body
-  const pagination = isEnvelope
-    ? (body as { pagination?: PaginationMeta }).pagination
-    : undefined
+  const pagination = isEnvelope ? extractPagination(body) : undefined
 
   return { data: unwrappedBody as T, pagination }
+}
+
+function extractPagination(body: unknown): PaginationMeta | undefined {
+  if (typeof body !== 'object' || body === null) return undefined
+
+  const envelope = body as { pagination?: unknown; meta?: unknown }
+  const value = envelope.pagination ?? envelope.meta
+  if (typeof value !== 'object' || value === null) return undefined
+
+  const meta = value as Partial<PaginationMeta>
+  if (
+    typeof meta.page !== 'number' ||
+    typeof meta.limit !== 'number' ||
+    typeof meta.total !== 'number'
+  ) {
+    return undefined
+  }
+
+  return {
+    page: meta.page,
+    limit: meta.limit,
+    total: meta.total,
+    totalPages: typeof meta.totalPages === 'number'
+      ? meta.totalPages
+      : Math.ceil(meta.total / meta.limit),
+  }
 }
 
 export const api = {

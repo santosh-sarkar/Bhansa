@@ -1,7 +1,7 @@
 'use client'
 
 import { unstable_noStore } from 'next/cache'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -441,12 +441,22 @@ export default function StaffPage() {
     },
   })
 
-  const { data: staffData, isLoading: staffLoading } = useQuery({
+  const {
+    data: staffData,
+    isLoading: staffLoading,
+    error: staffError,
+    refetch: refetchStaff,
+  } = useQuery({
     queryKey: ['staff', 'list', search, statusFilter],
     queryFn: () => fetchStaff({ page: 1, limit: 50, status: statusFilter || undefined }),
   })
 
-  const { data: invitationsData, isLoading: invitationsLoading } = useQuery({
+  const {
+    data: invitationsData,
+    isLoading: invitationsLoading,
+    error: invitationsError,
+    refetch: refetchInvitations,
+  } = useQuery({
     queryKey: ['staff', 'invitations'],
     queryFn: () => fetchInvitations({ page: 1, limit: 50 }),
   })
@@ -527,12 +537,25 @@ export default function StaffPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <StaffTable
-            staff={filteredStaff}
-            isLoading={staffLoading}
-            onAssignments={handleAssignments}
-            staffRoute={staffRoute}
-          />
+          {staffError && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription className="flex items-center justify-between gap-4">
+                <span>Could not load staff: {staffError.message}</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => refetchStaff()}>
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+          {(!staffError || staffData) && (
+            <StaffTable
+              staff={filteredStaff}
+              isLoading={staffLoading}
+              onAssignments={handleAssignments}
+              staffRoute={staffRoute}
+            />
+          )}
         </CardContent>
       </Card>
 
@@ -542,15 +565,28 @@ export default function StaffPage() {
           <CardTitle>Pending Invitations</CardTitle>
         </CardHeader>
         <CardContent>
-          <InvitationsTable
-            invitations={invitationsData?.data ?? []}
-            isLoading={invitationsLoading}
-            onRevoke={(id) => {
-              if (confirm('Revoke this invitation?')) {
-                revokeMutation.mutate(id)
-              }
-            }}
-          />
+          {invitationsError && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription className="flex items-center justify-between gap-4">
+                <span>Could not load invitations: {invitationsError.message}</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => refetchInvitations()}>
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+          {(!invitationsError || invitationsData) && (
+            <InvitationsTable
+              invitations={invitationsData?.data ?? []}
+              isLoading={invitationsLoading}
+              onRevoke={(id) => {
+                if (confirm('Revoke this invitation?')) {
+                  revokeMutation.mutate(id)
+                }
+              }}
+            />
+          )}
         </CardContent>
       </Card>
 
@@ -564,5 +600,3 @@ export default function StaffPage() {
     </div>
   )
 }
-
-import { useEffect } from 'react'

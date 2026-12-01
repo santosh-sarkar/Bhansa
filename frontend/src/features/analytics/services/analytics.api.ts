@@ -1,14 +1,9 @@
 import { api, type ApiResult } from '@/lib/apiClient'
 
-interface SuccessEnvelope<T> {
-  success: boolean
-  data: T
-}
-
-async function unwrap<T>(promise: Promise<ApiResult<SuccessEnvelope<T>>>): Promise<T> {
+async function unwrap<T>(promise: Promise<ApiResult<T>>): Promise<T> {
   const result = await promise
   if (result.error) throw new Error(result.error.message)
-  return result.data.data
+  return result.data
 }
 
 function buildQuery(params: Record<string, string | number | undefined>): string {
@@ -86,17 +81,17 @@ function toQuery(params: AnalyticsParams, limit?: number): string {
 }
 
 export async function fetchAnalyticsSummary(params: AnalyticsParams = {}): Promise<AnalyticsSummary> {
-  return unwrap(api.get<SuccessEnvelope<AnalyticsSummary>>(`/analytics/summary${toQuery(params)}`))
+  return unwrap(api.get<AnalyticsSummary>(`/analytics/summary${toQuery(params)}`))
 }
 
 export async function fetchRevenueByDay(params: AnalyticsParams = {}): Promise<RevenueByDay[]> {
-  return unwrap(api.get<SuccessEnvelope<RevenueByDay[]>>(`/analytics/revenue-by-day${toQuery(params)}`))
+  return unwrap(api.get<RevenueByDay[]>(`/analytics/revenue-by-day${toQuery(params)}`))
 }
 
 export async function fetchTopItems(params: AnalyticsParams = {}, limit = 10): Promise<TopItem[]> {
-  return unwrap(api.get<SuccessEnvelope<TopItem[]>>(`/analytics/top-items${toQuery(params, limit)}`))
+  return unwrap(api.get<TopItem[]>(`/analytics/top-items${toQuery(params, limit)}`))
 }
 
 export async function fetchPeakHours(params: AnalyticsParams = {}): Promise<PeakHour[]> {
-  return unwrap(api.get<SuccessEnvelope<PeakHour[]>>(`/analytics/peak-hours${toQuery(params)}`))
+  return unwrap(api.get<PeakHour[]>(`/analytics/peak-hours${toQuery(params)}`))
 }

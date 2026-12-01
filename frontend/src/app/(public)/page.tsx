@@ -29,8 +29,8 @@ const features = [
   },
   {
     icon: CreditCard,
-    title: 'Integrated Payments',
-    description: 'Cash and eSewa payments with automatic bill generation and receipt printing.',
+    title: 'Cash Billing',
+    description: 'Record cash payments with automatic bill generation and receipt printing.',
   },
   {
     icon: Truck,

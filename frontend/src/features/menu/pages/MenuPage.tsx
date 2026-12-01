@@ -17,7 +17,10 @@ import {
   fetchCategories,
   deleteCategory,
   fetchMenuItems,
+  fetchMenuItemOptions,
   deleteMenuItem,
+  updateCategory,
+  deleteMenuItemOption,
 } from '@/features/menu/services/menu.api'
 
 import { useAuthStore } from '@/store/authStore'
@@ -58,6 +61,12 @@ function MenuPageContent() {
     openManageOverrides,
   } = useMenuDialogs()
 
+  const { data: optionsData, isLoading: optionsLoading } = useQuery({
+    queryKey: ['menu', 'options', managingOptionsItem?.id],
+    queryFn: () => fetchMenuItemOptions(managingOptionsItem!.id, { limit: 100 }),
+    enabled: !!managingOptionsItem,
+  })
+
   const deleteCategoryMutation = useMutation({
     mutationFn: deleteCategory,
     onSuccess: () => {
@@ -72,6 +81,28 @@ function MenuPageContent() {
     },
   })
 
+  const reorderCategoryMutation = useMutation({
+    mutationFn: async ({ id, direction }: { id: string; direction: 'up' | 'down' }) => {
+      const ordered = [...categories].sort((a, b) => a.displayOrder - b.displayOrder)
+      const index = ordered.findIndex((category) => category.id === id)
+      const targetIndex = index + (direction === 'up' ? -1 : 1)
+      if (index < 0 || targetIndex < 0 || targetIndex >= ordered.length) return
+      const [category] = ordered.splice(index, 1)
+      if (!category) return
+      ordered.splice(targetIndex, 0, category)
+      await Promise.all(ordered.map((item, displayOrder) => updateCategory(item.id, { displayOrder })))
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['menu', 'categories'] }),
+  })
+
+  const deleteOptionMutation = useMutation({
+    mutationFn: ({ menuItemId, optionId }: { menuItemId: string; optionId: string }) => deleteMenuItemOption(menuItemId, optionId),
+    onSuccess: (_data, variables) => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['menu', 'items'] }),
+      queryClient.invalidateQueries({ queryKey: ['menu', 'options', variables.menuItemId] }),
+    ]),
+  })
+
   // Handlers
   const handleDeleteCategory = useCallback((id: string) => {
     deleteCategoryMutation.mutate(id)
@@ -82,9 +113,8 @@ function MenuPageContent() {
   }, [deleteItemMutation])
 
   const handleReorderCategory = useCallback((id: string, direction: 'up' | 'down') => {
-    // TODO: implement reorder API
-    console.log('Reorder category:', id, direction)
-  }, [])
+    reorderCategoryMutation.mutate({ id, direction })
+  }, [reorderCategoryMutation])
 
   return (
     <div className="space-y-6">
@@ -163,14 +193,12 @@ function MenuPageContent() {
       <MenuItemDialog categories={categories} />
       {managingOptionsItem && (
         <OptionsTable
-          options={managingOptionsItem.options ?? []}
-          isLoading={false}
+          options={optionsData?.data ?? []}
+          isLoading={optionsLoading}
           menuItem={managingOptionsItem}
           canManage={canManageMenu}
           onEdit={openEditOption}
-          onDelete={() => {
-            // TODO: implement delete option
-          }}
+          onDelete={(optionId) => deleteOptionMutation.mutate({ menuItemId: managingOptionsItem.id, optionId })}
           onCreate={openCreateOption}
         />
       )}

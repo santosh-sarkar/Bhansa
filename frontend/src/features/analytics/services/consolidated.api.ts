@@ -1,14 +1,9 @@
 import { api, type ApiResult } from '@/lib/apiClient'
 
-interface SuccessEnvelope<T> {
-  success: boolean
-  data: T
-}
-
-async function unwrap<T>(promise: Promise<ApiResult<SuccessEnvelope<T>>>): Promise<T> {
+async function unwrap<T>(promise: Promise<ApiResult<T>>): Promise<T> {
   const result = await promise
   if (result.error) throw new Error(result.error.message)
-  return result.data.data
+  return result.data
 }
 
 function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
@@ -57,5 +52,5 @@ export interface ConsolidatedSummary {
 }
 
 export async function fetchConsolidatedAnalytics(params: { date_from?: string; date_to?: string } = {}): Promise<ConsolidatedSummary> {
-  return unwrap(api.get<SuccessEnvelope<ConsolidatedSummary>>(`/analytics/consolidated${buildQuery(params)}`))
+  return unwrap(api.get<ConsolidatedSummary>(`/analytics/consolidated${buildQuery(params)}`))
 }

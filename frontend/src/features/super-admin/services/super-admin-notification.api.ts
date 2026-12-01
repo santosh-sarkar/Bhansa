@@ -1,14 +1,9 @@
 import { api, type ApiResult } from '@/lib/apiClient'
 
-interface SuccessEnvelope<T> {
-  success: boolean
-  data: T
-}
-
-async function unwrap<T>(promise: Promise<ApiResult<SuccessEnvelope<T>>>): Promise<T> {
+async function unwrap<T>(promise: Promise<ApiResult<T>>): Promise<T> {
   const result = await promise
   if (result.error) throw new Error(result.error.message)
-  return result.data.data
+  return result.data
 }
 
 export interface SuperAdminUnreadCountResponse {
@@ -16,5 +11,5 @@ export interface SuperAdminUnreadCountResponse {
 }
 
 export async function fetchSuperAdminUnreadCount(): Promise<SuperAdminUnreadCountResponse> {
-  return unwrap(api.get<SuccessEnvelope<SuperAdminUnreadCountResponse>>('/super-admin/notifications/unread-count'))
+  return unwrap(api.get<SuperAdminUnreadCountResponse>('/super-admin/notifications/unread-count'))
 }

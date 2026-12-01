@@ -7,8 +7,29 @@ export interface Table {
   qrToken: string
   status: 'free' | 'occupied' | 'needs_bill'
   isActive: boolean
-  createdAt: string
-  updatedAt: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+interface BackendTable {
+  id: string
+  outlet_id: string
+  label: string
+  seats: number | null
+  qr_token: string
+  status: Table['status']
+  is_active: boolean
+}
+
+function mapTable(table: BackendTable): Table {
+  return {
+    id: table.id,
+    label: table.label,
+    seats: table.seats ?? 0,
+    qrToken: table.qr_token,
+    status: table.status,
+    isActive: table.is_active,
+  }
 }
 
 export interface TableListResponse {
@@ -38,27 +59,39 @@ export async function fetchTables(outletId: string, params?: {
   isActive?: boolean
   search?: string
 }): Promise<TableListResponse> {
-  const result = await api.get<TableListResponse>(`/outlets/${outletId}/tables`, { params })
+  const result = await api.get<BackendTable[]>(`/outlets/${outletId}/tables`, {
+    params: {
+      page: params?.page,
+      limit: params?.limit,
+      is_active: params?.isActive,
+      search: params?.search,
+    },
+  })
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  if (!result.pagination) throw new Error('Table response did not include pagination')
+  return { data: result.data.map(mapTable), meta: result.pagination }
 }
 
 export async function fetchTable(outletId: string, id: string): Promise<Table> {
-  const result = await api.get<Table>(`/outlets/${outletId}/tables/${id}`)
+  const result = await api.get<{ table: BackendTable }>(`/outlets/${outletId}/tables/${id}`)
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return mapTable(result.data!.table)
 }
 
 export async function createTable(outletId: string, data: CreateTableInput): Promise<Table> {
-  const result = await api.post<Table>(`/outlets/${outletId}/tables`, data)
+  const result = await api.post<{ table: BackendTable }>(`/outlets/${outletId}/tables`, data)
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return mapTable(result.data!.table)
 }
 
 export async function updateTable(outletId: string, id: string, data: UpdateTableInput): Promise<Table> {
-  const result = await api.patch<Table>(`/outlets/${outletId}/tables/${id}`, data)
+  const result = await api.patch<{ table: BackendTable }>(`/outlets/${outletId}/tables/${id}`, {
+    label: data.label,
+    seats: data.seats,
+    is_active: data.isActive,
+  })
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return mapTable(result.data!.table)
 }
 
 export async function deactivateTable(outletId: string, id: string): Promise<void> {
@@ -67,9 +100,9 @@ export async function deactivateTable(outletId: string, id: string): Promise<voi
 }
 
 export async function regenerateQr(outletId: string, id: string): Promise<{ qrToken: string }> {
-  const result = await api.post<{ qrToken: string }>(`/outlets/${outletId}/tables/${id}/regenerate-qr`)
+  const result = await api.post<{ table: BackendTable }>(`/outlets/${outletId}/tables/${id}/regenerate-qr`)
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return { qrToken: result.data!.table.qr_token }
 }
 
 export async function fetchQrImage(outletId: string, id: string): Promise<Blob> {

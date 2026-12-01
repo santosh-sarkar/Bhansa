@@ -176,12 +176,13 @@ Checklist: [ ] implement  [ ] update  [ ] tests  [ ] swagger  [ ] run tests  [ ]
 |---|---|---|---|---|
 | PAY-001 | Generate bill for a session (subtotal, VAT, service charge, discount with permission and audit) | R-012 | | ✅ |
 | PAY-002 | Cash payment, close session, free table, complete orders | PAY-001 | | ✅ |
-| PAY-003 | eSewa settings per outlet: product code and encrypted secret, test mode flag | A-010 | PD-011, PD-012 | ✅ |
-| PAY-004 | eSewa initiate: pending payment, `transaction_uuid`, HMAC-SHA256 signed form fields (re-check official docs first) | PAY-003, PAY-001 | | ✅ |
-| PAY-005 | eSewa verify: signature check, field match, status check API, idempotent success | PAY-004 | | ✅ |
-| PAY-006 | eSewa reconcile job for pending payments | PAY-005, T-012 | | ✅ |
+| PAY-003 | Per-outlet eSewa merchant setup | A-010 | PD-011, PD-012 | Out of scope (D-085) |
+| PAY-004 | Per-outlet eSewa bill initiation | PAY-003, PAY-001 | | Out of scope (D-085) |
+| PAY-005 | Per-outlet eSewa bill verification | PAY-004 | | Out of scope (D-085) |
+| PAY-006 | Per-outlet eSewa reconciliation job | PAY-005, T-012 | | Out of scope (D-085) |
 | PAY-007 | Printable invoice | PAY-002 | PD-007 | ✅ |
 | PAY-008 | Subscription payment reference (Owner) and Super Admin approval extending the period | S-003 | PD-013 | ✅ |
+| PAY-009 | Platform eSewa subscription callback verification and one-time idempotent subscription extension | S-003 | D-086 | ✅ |
 
 ---
 
@@ -241,6 +242,18 @@ Each runs after the backend tasks it needs. Structure and rules: `CODING_STANDAR
 | F-020 | Super Admin panel: organizations, plans, subscriptions, leads, stats | F-006, SA-006 | | ✅ |
 | F-021 | Notifications UI with real-time updates | F-006, N-002 | | ✅ |
 | F-022 | Polish: loading, empty and error states, responsive pass, accessibility basics | all UI | | ✅ |
+
+## 12.1 Frontend corrective phases
+
+The original frontend tasks are feature-complete in scope, but a code review found API contract and workflow wiring gaps. Track corrective work here before the visual redesign phase.
+
+| ID | Task | Depends | Status |
+|---|---|---|---|
+| F-023 | Normalize frontend API envelope and pagination handling across feature services | F-002 | 🟡 Implementation complete; tests pending |
+| F-024 | Align frontend endpoint paths, methods, request fields, response DTOs, and role dashboards with backend contracts | F-023 | 🟡 Implementation complete; tests pending |
+| F-025 | Complete menu category ordering and option deletion; verify platform eSewa subscription callbacks; remove out-of-scope per-outlet eSewa controls | F-024 | ✅ |
+| F-026 | Recheck all role workflows end to end and record remaining backend/API blockers | F-025 | ⬜ |
+| F-027 | Visual redesign and interaction polish after wiring is accepted | F-026 | ⬜ |
 
 ---
 
@@ -364,5 +377,8 @@ Uses existing rate-limit middleware (T-012) with Redis. 27 tests pass (11 sessio
 | 2026-11-24 | F-019 | ✅ done | Subscription page: Current plan with status badge (trial/active/grace/suspended/cancelled), trial/grace dates, plan details with monthly price and multi-outlet flag. Usage vs limits progress bars for outlets, staff, menu items with over-limit warnings. Subscription overrides display. Payments tab with payment history and submit payment form (outlet, amount, method, reference, date). Custom plan request form (contact name, email, outlet count, message). Uses `/subscription`, `/subscription/custom-plan-request`, `/subscription/payments` endpoints. Type-check, build, lint pass. |
 | 2026-11-24 | F-020 | ✅ done | Super Admin panel: Tabbed interface with Stats (platform metrics, revenue, subscriptions, staff by role, monthly revenue), Organizations (list with pagination/filtering, suspend/reactivate/delete, detail view with outlets/staff/subscriptions), Plans (CRUD with code/name/price/limits/features, public flag, subscription count), Subscriptions (list with status filter, detail view with overrides/extend trial/change plan), Leads (list with handled filter, detail view, mark handled). All Super Admin only via `hasRole('super_admin')`. Uses `/super-admin/*` endpoints. Type-check, build, lint pass. |
 | 2026-11-24 | F-022 | ✅ done | Polish pass: Added SkipLink for keyboard navigation, SkipLink component, ErrorBoundary component, GlobalLoading/InlineLoading components, EmptyState component with domain-specific variants, global focus styles, reduced motion support, high contrast mode support, improved focus-visible styles, skip to main content link, better text selection, scrollbar styling, ErrorBoundary added to layout. Type-check, build, lint pass. |
+| 2026-11-30 | F-023 | 🟡 implementation complete; tests pending | Corrected frontend API service handling so success envelopes are unwrapped once, paginated lists consume the API client's pagination metadata, and legacy backend `meta` pagination is normalized. Updated notification, analytics, consolidated analytics, subscription, billing, and staff services. Frontend type-check passes; tests not run. |
+| 2026-11-30 | F-024 | 🟡 implementation complete; tests pending | Aligned order DTO mapping, staff pagination, kitchen board endpoint/DTO, outlet and table API contracts, and waiter/manager/owner dashboard queries with backend response shapes. Fixed active outlet cache invalidation. Frontend type-check passes; tests not run. Backend category schema does not support the category description field currently offered by the frontend; resolve in a later task. |
+| 2026-12-01 | F-025 | ✅ done | Wired category reorder and menu option deletion; removed unsupported category descriptions and per-outlet eSewa UI. Added server-verified subscription eSewa callback handling, status check, idempotent subscription extension, configured gateway URLs, schema migrations, API/OpenAPI/docs updates, and a Jest guard that restricts integration tests to the local test database. Backend/frontend type-check pass; focused eSewa integration tests pass (6/6); frontend tests pass (9/9). A full backend run exposed unrelated existing failures and was stopped before completion. |
 
 The agent appends a row after each completed task.

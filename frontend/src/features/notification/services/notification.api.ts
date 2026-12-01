@@ -1,14 +1,9 @@
 import { api, type ApiResult } from '@/lib/apiClient'
 
-interface SuccessEnvelope<T> {
-  success: boolean
-  data: T
-}
-
-async function unwrap<T>(promise: Promise<ApiResult<SuccessEnvelope<T>>>): Promise<T> {
+async function unwrap<T>(promise: Promise<ApiResult<T>>): Promise<T> {
   const result = await promise
   if (result.error) throw new Error(result.error.message)
-  return result.data.data
+  return result.data
 }
 
 function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
@@ -59,23 +54,24 @@ export async function fetchNotifications(params?: {
   read?: boolean
   type?: string
 }): Promise<NotificationsListResponse> {
-  return unwrap(
-    api.get<SuccessEnvelope<NotificationsListResponse>>(`/notifications${buildQuery(params ?? {})}`)
-  )
+  const result = await api.get<Notification[]>(`/notifications${buildQuery(params ?? {})}`)
+  if (result.error) throw new Error(result.error.message)
+  if (!result.pagination) throw new Error('Notification response did not include pagination')
+  return { data: result.data, pagination: result.pagination }
 }
 
 export async function fetchUnreadCount(): Promise<UnreadCountResponse> {
-  return unwrap(api.get<SuccessEnvelope<UnreadCountResponse>>('/notifications/unread-count'))
+  return unwrap(api.get<UnreadCountResponse>('/notifications/unread-count'))
 }
 
 export async function markNotificationRead(id: string): Promise<Notification> {
-  return unwrap(api.patch<SuccessEnvelope<Notification>>(`/notifications/${id}/read`))
+  return unwrap(api.patch<Notification>(`/notifications/${id}/read`))
 }
 
 export async function markAllNotificationsRead(): Promise<{ count: number }> {
-  return unwrap(api.post<SuccessEnvelope<{ count: number }>>('/notifications/read-all'))
+  return unwrap(api.post<{ count: number }>('/notifications/read-all'))
 }
 
 export async function createNotification(data: CreateNotificationInput): Promise<Notification> {
-  return unwrap(api.post<SuccessEnvelope<Notification>>('/notifications', data))
+  return unwrap(api.post<Notification>('/notifications', data))
 }

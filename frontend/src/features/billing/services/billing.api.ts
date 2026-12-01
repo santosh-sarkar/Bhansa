@@ -14,27 +14,17 @@ export interface Paginated<T> {
   pagination: Pagination
 }
 
-interface SuccessEnvelope<T> {
-  success: boolean
-  data: T
-}
-
-interface PaginatedEnvelope<T> {
-  success: boolean
-  data: T[]
-  pagination: Pagination
-}
-
-async function unwrap<T>(promise: Promise<ApiResult<SuccessEnvelope<T>>>): Promise<T> {
+async function unwrap<T>(promise: Promise<ApiResult<T>>): Promise<T> {
   const result = await promise
   if (result.error) throw new Error(result.error.message)
-  return result.data.data
+  return result.data
 }
 
-async function unwrapPaginated<T>(promise: Promise<ApiResult<PaginatedEnvelope<T>>>): Promise<Paginated<T>> {
+async function unwrapPaginated<T>(promise: Promise<ApiResult<T[]>>): Promise<Paginated<T>> {
   const result = await promise
   if (result.error) throw new Error(result.error.message)
-  return { data: result.data.data, pagination: result.data.pagination }
+  if (!result.pagination) throw new Error('Paginated response did not include pagination')
+  return { data: result.data, pagination: result.pagination }
 }
 
 // ===== Bills =====
@@ -121,15 +111,15 @@ export async function fetchBills(params: BillListParams = {}): Promise<Paginated
     date_from: params.dateFrom,
     date_to: params.dateTo,
   })
-  return unwrapPaginated(api.get<PaginatedEnvelope<BillListItem>>(`/bills${query}`))
+  return unwrapPaginated(api.get<BillListItem[]>(`/bills${query}`))
 }
 
 export async function fetchBill(id: string): Promise<Bill> {
-  return unwrap(api.get<SuccessEnvelope<Bill>>(`/bills/${id}`))
+  return unwrap(api.get<Bill>(`/bills/${id}`))
 }
 
 export async function generateBill(sessionId: string, data: GenerateBillInput = {}): Promise<Bill> {
-  return unwrap(api.post<SuccessEnvelope<Bill>>(`/sessions/${sessionId}/bill`, data))
+  return unwrap(api.post<Bill>(`/sessions/${sessionId}/bill`, data))
 }
 
 /**
@@ -177,7 +167,7 @@ export interface SessionSummary {
 
 export async function fetchOpenSessions(): Promise<SessionSummary[]> {
   const result = await unwrapPaginated(
-    api.get<PaginatedEnvelope<SessionSummary>>('/orders/sessions?limit=100')
+    api.get<SessionSummary[]>('/orders/sessions?limit=100')
   )
   return result.data
 }
@@ -230,15 +220,15 @@ export async function fetchPayments(params: PaymentListParams = {}): Promise<Pag
     date_from: params.dateFrom,
     date_to: params.dateTo,
   })
-  return unwrapPaginated(api.get<PaginatedEnvelope<Payment>>(`/payments${query}`))
+  return unwrapPaginated(api.get<Payment[]>(`/payments${query}`))
 }
 
 export async function fetchPayment(id: string): Promise<Payment> {
-  return unwrap(api.get<SuccessEnvelope<Payment>>(`/payments/${id}`))
+  return unwrap(api.get<Payment>(`/payments/${id}`))
 }
 
 export async function recordCashPayment(billId: string, data: RecordCashPaymentInput): Promise<Payment> {
-  return unwrap(api.post<SuccessEnvelope<Payment>>(`/bills/${billId}/payment/cash`, data))
+  return unwrap(api.post<Payment>(`/bills/${billId}/payment/cash`, data))
 }
 
 export interface RecordPaymentInput {
@@ -249,7 +239,7 @@ export interface RecordPaymentInput {
 }
 
 export async function recordPayment(billId: string, data: RecordPaymentInput): Promise<Payment> {
-  return unwrap(api.post<SuccessEnvelope<Payment>>(`/bills/${billId}/payment`, data))
+  return unwrap(api.post<Payment>(`/bills/${billId}/payment`, data))
 }
 
 

@@ -19,33 +19,13 @@ function EsewaCallbackContent() {
   const searchParams = useSearchParams()
 
   useEffect(() => {
-    // eSewa v2 redirects with a base64-encoded JSON `data` parameter.
-    // Older integrations use plain query params, so support both.
     const encoded = searchParams.get('data')
-    let callback: Record<string, string> = {}
-    if (encoded) {
-      try {
-        callback = JSON.parse(atob(encoded)) as Record<string, string>
-      } catch {
-        router.replace('/payment/esewa/failure?message=Invalid%20callback%20payload')
-        return
-      }
+    if (!encoded) {
+      router.replace('/payment/esewa/failure?message=Missing%20payment%20response')
+      return
     }
 
-    const status = callback.status ?? searchParams.get('status')
-    const params = new URLSearchParams(searchParams.toString())
-
-    if (encoded) {
-      // Forward the decoded fields so the success page can verify them.
-      Object.entries(callback).forEach(([key, value]) => params.set(key, value))
-      params.delete('data')
-    }
-
-    if (status === 'COMPLETE' || status === 'SUCCESS') {
-      router.replace(`/payment/esewa/success?${params.toString()}`)
-    } else {
-      router.replace(`/payment/esewa/failure?${params.toString()}`)
-    }
+    router.replace(`/payment/esewa/success?${new URLSearchParams({ data: encoded }).toString()}`)
   }, [router, searchParams])
 
   return <ProcessingScreen />

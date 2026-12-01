@@ -18,9 +18,25 @@ interface WaiterStats {
 
 async function fetchWaiterStats(): Promise<WaiterStats> {
   const outletId = useAuthStore.getState().getCurrentOutletId()
-  const result = await api.get<WaiterStats>(`/analytics/summary?outlet_id=${outletId}`)
-  if (result.error) throw new Error(result.error.message)
-  return result.data!
+  if (!outletId) throw new Error('Select an outlet')
+  const [tablesResult, ordersResult] = await Promise.all([
+    api.get<Array<{ status: string }>>(`/outlets/${outletId}/tables`, { params: { limit: 100 } }),
+    api.get<Array<unknown>>('/orders', { params: { limit: 100 } }),
+  ])
+  if (tablesResult.error) throw new Error(tablesResult.error.message)
+  if (ordersResult.error) throw new Error(ordersResult.error.message)
+  const tables = tablesResult.data
+  const active = ordersResult.data.filter((value) => ['pending_confirmation', 'placed', 'preparing', 'ready'].includes(String((value as { status?: unknown }).status))).length
+  return {
+    tables: {
+      total: tables.length,
+      free: tables.filter((table) => table.status === 'free').length,
+      occupied: tables.filter((table) => table.status === 'occupied').length,
+      needsBill: tables.filter((table) => table.status === 'needs_bill').length,
+    },
+    orders: { active, today: active },
+    revenue: { today: 0 },
+  }
 }
 
 interface Table {
@@ -41,16 +57,23 @@ interface ActiveOrder {
 
 async function fetchTables(): Promise<{ data: Table[] }> {
   const outletId = useAuthStore.getState().getCurrentOutletId()
-  const result = await api.get<{ data: Table[] }>(`/tables?outlet_id=${outletId}`)
+  if (!outletId) return { data: [] }
+  const result = await api.get<Array<Record<string, unknown>>>(`/outlets/${outletId}/tables`, { params: { limit: 100 } })
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return { data: result.data.map((table) => ({ id: String(table.id), label: String(table.label), seats: table.seats == null ? null : Number(table.seats), status: String(table.status) })) }
 }
 
 async function fetchActiveOrders(): Promise<{ data: ActiveOrder[] }> {
   const outletId = useAuthStore.getState().getCurrentOutletId()
-  const result = await api.get<{ data: ActiveOrder[] }>(`/orders?status=placed,preparing,ready&outlet_id=${outletId}`)
-  if (result.error) throw new Error(result.error.message)
-  return result.data!
+  if (!outletId) return { data: [] }
+  const results = await Promise.all(['pending_confirmation', 'placed', 'preparing', 'ready'].map((status) => api.get<Array<Record<string, unknown>>>('/orders', { params: { status, limit: 100 } })))
+  const failure = results.find((result) => result.error)
+  if (failure?.error) throw new Error(failure.error.message)
+  return { data: results.flatMap((result) => result.error ? [] : result.data).map((order) => ({
+    id: String(order.id), order_number: Number(order.order_number),
+    table: order.table_label ? { label: String(order.table_label) } : null,
+    status: String(order.status), total: Number(order.total), created_at: String(order.created_at),
+  })) }
 }
 
 const statusColors: Record<string, string> = {

@@ -106,12 +106,17 @@ export async function fetchStaff(params?: {
   status?: string
   role?: string
 }): Promise<StaffListResponse> {
-  const result = await api.get<{ staff: BackendStaffMember[]; meta: { page: number; limit: number; total: number; totalPages: number } }>('/staff', { params })
+  const result = await api.get<BackendStaffMember[] | { staff: BackendStaffMember[] }>('/staff', {
+    params,
+    cache: 'no-store',
+  })
   if (result.error) throw new Error(result.error.message)
-  const data = result.data!
+  if (!result.pagination) throw new Error('Staff response did not include pagination')
+  const staff = Array.isArray(result.data) ? result.data : result.data.staff
+  if (!Array.isArray(staff)) throw new Error('Staff response did not include a staff list')
   return {
-    data: data.staff.map(mapStaffMember),
-    meta: data.meta,
+    data: staff.map(mapStaffMember),
+    meta: result.pagination,
   }
 }
 
@@ -152,19 +157,28 @@ export async function fetchInvitations(params?: {
   limit?: number
   status?: string
 }): Promise<InvitationsListResponse> {
-  const result = await api.get<{ invitations: BackendInvitation[]; meta: { page: number; limit: number; total: number; totalPages: number } }>('/staff/invitations', { params })
+  const result = await api.get<BackendInvitation[] | { invitations: BackendInvitation[] }>(
+    '/staff/invitations',
+    { params, cache: 'no-store' },
+  )
   if (result.error) throw new Error(result.error.message)
-  const data = result.data!
+  if (!result.pagination) throw new Error('Invitation response did not include pagination')
+  const invitations = Array.isArray(result.data) ? result.data : result.data.invitations
+  if (!Array.isArray(invitations)) throw new Error('Invitation response did not include an invitation list')
   return {
-    data: data.invitations.map(mapInvitation),
-    meta: data.meta,
+    data: invitations.map(mapInvitation),
+    meta: result.pagination,
   }
 }
 
 export async function createInvitation(data: CreateInvitationInput): Promise<Invitation> {
-  const result = await api.post<BackendInvitation>('/staff/invitations', data)
+  const result = await api.post<{ invitation: BackendInvitation }>('/staff/invitations', {
+    email: data.email,
+    role: data.role,
+    ...(data.outletId ? { outlet_id: data.outletId } : {}),
+  })
   if (result.error) throw new Error(result.error.message)
-  return mapInvitation(result.data!)
+  return mapInvitation(result.data!.invitation)
 }
 
 export async function revokeInvitation(id: string): Promise<void> {
@@ -173,15 +187,17 @@ export async function revokeInvitation(id: string): Promise<void> {
 }
 
 export async function updateStaffRole(id: string, data: UpdateRoleInput): Promise<StaffMember> {
-  const result = await api.patch<StaffMember>(`/staff/${id}/role`, data)
+  const result = await api.patch<{ staff: BackendStaffMember }>(`/staff/${id}/role`, data)
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return mapStaffMember(result.data!.staff)
 }
 
 export async function updateStaffAssignments(id: string, data: UpdateAssignmentsInput): Promise<StaffMember> {
-  const result = await api.put<StaffMember>(`/staff/${id}/assignments`, data)
+  const result = await api.put<{ staff: BackendStaffMember }>(`/staff/${id}/assignments`, {
+    outlet_ids: data.outletIds,
+  })
   if (result.error) throw new Error(result.error.message)
-  return result.data!
+  return mapStaffMember(result.data!.staff)
 }
 
 export async function deactivateStaff(id: string): Promise<void> {
