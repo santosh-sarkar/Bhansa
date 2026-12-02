@@ -115,7 +115,7 @@ function ConnectionStatusIndicator({ theme }: { theme: 'light' | 'kds' }) {
   )
 }
 
-function SidebarHeaderBrand({ brand, theme }: { brand: { label: string; icon: React.ComponentType<{ className?: string }>; href: string }; theme: 'light' | 'kds' }) {
+function SidebarHeaderBrand({ brand, theme, label }: { brand: { label: string; icon: React.ComponentType<{ className?: string }>; href: string }; theme: 'light' | 'kds'; label?: string }) {
   const Icon = brand.icon
   const textColor = theme === 'kds' ? 'text-kds-foreground' : 'text-primary'
   const borderColor = theme === 'kds' ? 'border-kds-border' : 'border-b'
@@ -124,7 +124,7 @@ function SidebarHeaderBrand({ brand, theme }: { brand: { label: string; icon: Re
     <SidebarHeader className={cn('px-4 py-4', borderColor)}>
       <Link href={brand.href} className={cn('font-heading text-xl font-bold flex items-center gap-2', textColor)}>
         <Icon className="h-5 w-5" aria-hidden="true" />
-        {brand.label}
+        {label || brand.label}
       </Link>
     </SidebarHeader>
   )
@@ -290,7 +290,11 @@ function RoleLayout({ user, hasPermission, hasRole, logout, getCurrentOutletId, 
       <Sidebar className={cn(sidebarBorder, sidebarBg)}>
         <SidebarContent className={cn('flex flex-col h-full', sidebarBg)}>
           {/* Sidebar header with brand */}
-          <SidebarHeaderBrand brand={brand} theme={header.theme} />
+          <SidebarHeaderBrand
+            brand={brand}
+            theme={header.theme}
+            label={isSuperAdmin ? brand.label : user?.organizationName}
+          />
           
           {/* Navigation */}
           <SidebarNavigation 

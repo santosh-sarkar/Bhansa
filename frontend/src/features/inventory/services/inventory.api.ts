@@ -67,14 +67,14 @@ export async function fetchIngredients(params?: {
   limit?: number
   isActive?: boolean
   search?: string
-}): Promise<IngredientListResponse> {
+}, outletId?: string): Promise<IngredientListResponse> {
   const searchParams = new URLSearchParams()
   if (params?.page) searchParams.set('page', params.page.toString())
   if (params?.limit) searchParams.set('limit', params.limit.toString())
   if (params?.isActive !== undefined) searchParams.set('is_active', params.isActive.toString())
   if (params?.search) searchParams.set('search', params.search)
 
-  const result = await api.get<Ingredient[]>(`/inventory/ingredients?${searchParams.toString()}`)
+  const result = await api.get<Ingredient[]>(`/inventory/ingredients?${searchParams.toString()}`, { outletId })
   if (result.error) throw new Error(result.error.message)
   if (!result.pagination) throw new Error('Ingredient response did not include pagination')
   return { data: fromBackend<Ingredient[]>(result.data), meta: result.pagination }

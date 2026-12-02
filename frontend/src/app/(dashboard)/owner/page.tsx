@@ -1,6 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
@@ -58,6 +59,7 @@ async function fetchLowStock(outletId: string): Promise<LowStockItem[]> {
 }
 
 export default function OwnerDashboard() {
+  const router = useRouter()
   const { user, getCurrentOutletId } = useAuthStore()
   const outletId = getCurrentOutletId()
   const outletName = user?.assignments.find(a => a.outletId === outletId)?.outletName
@@ -152,7 +154,7 @@ export default function OwnerDashboard() {
       {/* Stat Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {statCards.map((stat) => (
-          <Card key={stat.title} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => window.location.href = stat.href}>
+          <Card key={stat.title} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => router.push(stat.href)}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{stat.title}</CardTitle>
               <stat.icon className={`h-4 w-4 ${stat.color} rounded-lg p-1`} aria-hidden="true" />

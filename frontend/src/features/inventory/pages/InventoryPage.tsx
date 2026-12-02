@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -67,6 +67,7 @@ import {
 } from 'lucide-react'
 
 import { useAuthStore } from '@/store/authStore'
+import { api } from '@/lib/apiClient'
 import {
   fetchIngredients,
   createIngredient,
@@ -200,9 +201,20 @@ function MovementTypeBadge({ type }: { type: MovementType }) {
   )
 }
 
+function useInventoryIngredientOptions(outletId: string) {
+  return useQuery({
+    queryKey: ['ingredients', outletId, 'options'],
+    queryFn: async () => {
+      const result = await fetchIngredients({ limit: 100, isActive: true }, outletId)
+      return result.data.map(({ id, name, unit }) => ({ id, name, unit }))
+    },
+    enabled: !!outletId,
+  })
+}
+
 // ===== Ingredients Tab =====
 
-function IngredientsTab() {
+function IngredientsTab({ outletId }: { outletId: string }) {
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthStore()
 
@@ -211,13 +223,15 @@ function IngredientsTab() {
   const [isActiveFilter, setIsActiveFilter] = useState<'all' | 'true' | 'false'>('all')
 
   const { data: ingredientsData, isLoading } = useQuery({
-    queryKey: ['ingredients', search, page, isActiveFilter],
+    queryKey: ['ingredients', outletId, 'list', search, page, isActiveFilter],
     queryFn: () => fetchIngredients({
       page,
       limit: 20,
       search: search || undefined,
       isActive: isActiveFilter === 'all' ? undefined : isActiveFilter === 'true',
-    }),
+    }, outletId),
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === outletId ? previousData : undefined,
   })
 
   const ingredients = ingredientsData?.data ?? []
@@ -537,39 +551,23 @@ function RecipesTab({ outletId }: { outletId: string }) {
   const { hasPermission } = useAuthStore()
 
   const [menuItemId, setMenuItemId] = useState('')
-  const [menuItems, setMenuItems] = useState<Array<{ id: string; name: string }>>([])
-
-  // Fetch menu items for selector
-  useEffect(() => {
-    if (!outletId) return
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/menu/effective`, {
-      credentials: 'include',
-      headers: { 'X-Outlet-Id': outletId },
-    })
-      .then(res => res.json())
-      .then((data: {
-        success?: boolean
-        data?: {
-          categories?: Array<{
-            items: Array<{ id: string; name: string; isActive?: boolean }>
-          }>
-        }
-      }) => {
-        if (data.success && data.data) {
-          const items: Array<{ id: string; name: string }> = []
-          data.data.categories?.forEach((cat) => {
-            cat.items.forEach((item) => {
-              if (item.isActive) items.push({ id: item.id, name: item.name })
-            })
-          })
-          setMenuItems(items)
-        }
-      })
-      .catch(console.error)
-  }, [outletId])
+  const { data: menuItems = [] } = useQuery({
+    queryKey: ['inventory', 'menuItems', outletId],
+    queryFn: async () => {
+      const result = await api.get<{ categories?: Array<{ items: Array<{ id: string; name: string; isActive?: boolean }> }> }>(
+        '/menu/effective',
+        { outletId },
+      )
+      if (result.error) throw new Error(result.error.message)
+      return (result.data.categories ?? []).flatMap((category) =>
+        category.items.filter((item) => item.isActive).map(({ id, name }) => ({ id, name })),
+      )
+    },
+    enabled: !!outletId,
+  })
 
   const { data: recipeData, isLoading } = useQuery({
-    queryKey: ['recipe', menuItemId],
+    queryKey: ['recipe', outletId, menuItemId],
     queryFn: () => fetchRecipeItems(menuItemId),
     enabled: !!menuItemId,
   })
@@ -586,7 +584,7 @@ function RecipesTab({ outletId }: { outletId: string }) {
   const addMutation = useMutation({
     mutationFn: (data: RecipeItemForm) => createRecipeItem(menuItemId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recipe', menuItemId] })
+      queryClient.invalidateQueries({ queryKey: ['recipe', outletId, menuItemId] })
       addForm.reset()
       addDialogRef.current?.close()
     },
@@ -603,7 +601,7 @@ function RecipesTab({ outletId }: { outletId: string }) {
   const updateMutation = useMutation({
     mutationFn: ({ ingredientId, data }: { ingredientId: string; data: UpdateRecipeItemForm }) => updateRecipeItem(menuItemId, ingredientId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recipe', menuItemId] })
+      queryClient.invalidateQueries({ queryKey: ['recipe', outletId, menuItemId] })
       setEditingRecipeItem(null)
       updateForm.reset()
     },
@@ -613,7 +611,7 @@ function RecipesTab({ outletId }: { outletId: string }) {
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: (ingredientId: string) => deleteRecipeItem(menuItemId, ingredientId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['recipe', menuItemId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['recipe', outletId, menuItemId] }),
     onError: (err: Error) => alert(err.message),
   })
 
@@ -1012,24 +1010,7 @@ function StockTab({ outletId }: { outletId: string }) {
 function RestockTab({ outletId }: { outletId: string }) {
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthStore()
-
-  const [ingredients, setIngredients] = useState<Array<{ id: string; name: string; unit: string }>>([])
-
-  // Fetch ingredients for selector
-  useEffect(() => {
-    if (!outletId) return
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/inventory/ingredients?is_active=true&limit=100`, {
-      credentials: 'include',
-      headers: { 'X-Outlet-Id': outletId },
-    })
-      .then(res => res.json())
-      .then((data: { success: boolean; data?: Array<{ id: string; name: string; unit: string }> }) => {
-        if (data.success && data.data) {
-          setIngredients(data.data.map((i) => ({ id: i.id, name: i.name, unit: i.unit })))
-        }
-      })
-      .catch(console.error)
-  }, [outletId])
+  const { data: ingredients = [] } = useInventoryIngredientOptions(outletId)
 
   const dialogRef = useRef<HTMLDialogElement>(null)
   const form = useForm<RestockForm>({
@@ -1188,23 +1169,7 @@ function RestockTab({ outletId }: { outletId: string }) {
 function AdjustmentTab({ outletId }: { outletId: string }) {
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthStore()
-
-  const [ingredients, setIngredients] = useState<Array<{ id: string; name: string; unit: string }>>([])
-
-  useEffect(() => {
-    if (!outletId) return
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/inventory/ingredients?is_active=true&limit=100`, {
-      credentials: 'include',
-      headers: { 'X-Outlet-Id': outletId },
-    })
-      .then(res => res.json())
-      .then((data: { success: boolean; data?: Array<{ id: string; name: string; unit: string }> }) => {
-        if (data.success && data.data) {
-          setIngredients(data.data.map((i) => ({ id: i.id, name: i.name, unit: i.unit })))
-        }
-      })
-      .catch(console.error)
-  }, [outletId])
+  const { data: ingredients = [] } = useInventoryIngredientOptions(outletId)
 
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const form = useForm<AdjustmentForm>({
@@ -1358,23 +1323,7 @@ function AdjustmentTab({ outletId }: { outletId: string }) {
 function WastageTab({ outletId }: { outletId: string }) {
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthStore()
-
-  const [ingredients, setIngredients] = useState<Array<{ id: string; name: string; unit: string }>>([])
-
-  useEffect(() => {
-    if (!outletId) return
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/inventory/ingredients?is_active=true&limit=100`, {
-      credentials: 'include',
-      headers: { 'X-Outlet-Id': outletId },
-    })
-      .then(res => res.json())
-      .then((data: { success: boolean; data?: Array<{ id: string; name: string; unit: string }> }) => {
-        if (data.success && data.data) {
-          setIngredients(data.data.map((i) => ({ id: i.id, name: i.name, unit: i.unit })))
-        }
-      })
-      .catch(console.error)
-  }, [outletId])
+  const { data: ingredients = [] } = useInventoryIngredientOptions(outletId)
 
   const dialogRef = useRef<HTMLDialogElement>(null)
   const form = useForm<WastageForm>({
@@ -1731,8 +1680,8 @@ export default function InventoryPage() {
           <TabsTrigger value="movements">Movements</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="ingredients">
-          <IngredientsTab />
+        <TabsContent value="ingredients" keepMounted>
+          <IngredientsTab outletId={outletId} />
         </TabsContent>
 
         <TabsContent value="recipes">
