@@ -324,14 +324,14 @@ export default function OutletPage() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-48">
                               <DropdownMenuItem
-                                onSelect={() => router.push(routes.ownerOutletDetail(outlet.id))}
+                                onClick={() => router.push(routes.ownerOutletDetail(outlet.id))}
                               >
                                 <ExternalLink className="h-4 w-4" />
                                 View details
                               </DropdownMenuItem>
                               {canEditOutlets && (
                                 <DropdownMenuItem
-                                  onSelect={() => {
+                                  onClick={() => {
                                     pendingActionRef.current = { kind: 'edit', outlet }
                                   }}
                                 >
@@ -340,7 +340,7 @@ export default function OutletPage() {
                                 </DropdownMenuItem>
                               )}
                               <DropdownMenuItem
-                                onSelect={() => activateMutation.mutate(outlet.id)}
+                                onClick={() => activateMutation.mutate(outlet.id)}
                                 disabled={
                                   isCurrent ||
                                   !outlet.isActive ||
@@ -355,7 +355,7 @@ export default function OutletPage() {
                               {outlet.isActive ? (
                                 <DropdownMenuItem
                                   variant="destructive"
-                                  onSelect={() => {
+                                  onClick={() => {
                                     pendingActionRef.current = { kind: 'deactivate', outlet }
                                   }}
                                   disabled={!canManageOutlets}
@@ -365,7 +365,7 @@ export default function OutletPage() {
                                 </DropdownMenuItem>
                               ) : (
                                 <DropdownMenuItem
-                                  onSelect={() => reactivateMutation.mutate(outlet.id)}
+                                  onClick={() => reactivateMutation.mutate(outlet.id)}
                                   disabled={!canEditOutlets || reactivateMutation.isPending}
                                 >
                                   <RotateCcw className="h-4 w-4" />

@@ -88,7 +88,7 @@ function OutletSwitcher() {
                 'flex items-center justify-between',
                 outlet.id === currentOutletId && 'bg-accent'
               )}
-              onSelect={() => handleSwitch(outlet.id)}
+              onClick={() => handleSwitch(outlet.id)}
               disabled={outlet.id === currentOutletId || switchMutation.isPending}
             >
               <span className={outlet.isActive ? '' : 'text-muted-foreground'}>
