@@ -321,6 +321,15 @@ describe('Outlets API', () => {
       expect(res.body.success).toBe(false);
     });
 
+    it('rejects create without outlet context', async () => {
+      const res = await ownerAApi.post('/api/v1/outlets', {
+        name: 'No Context Outlet',
+      }).unset('X-Outlet-Id');
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    });
+
     it('validates name length', async () => {
       const res = await ownerAApi.post('/api/v1/outlets', {
         name: 'a'.repeat(101),
@@ -411,14 +420,22 @@ describe('Outlets API', () => {
       expect(res.body.data.outlet.is_active).toBe(false);
     });
 
-    it('allows manager with tables.manage permission to update outlet', async () => {
+    it('rejects manager updating outlet', async () => {
       const res = await managerAApi.patch(`/api/v1/outlets/${tenantA.outlet.id}`, {
         name: 'Manager Update',
       });
 
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.data.outlet.name).toBe('Manager Update');
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
+    });
+
+    it('rejects waiter updating outlet', async () => {
+      const res = await waiterAApi.patch(`/api/v1/outlets/${tenantA.outlet.id}`, {
+        name: 'Waiter Update',
+      });
+
+      expect(res.status).toBe(403);
+      expect(res.body.success).toBe(false);
     });
 
     it('rejects cross-tenant outlet update', async () => {

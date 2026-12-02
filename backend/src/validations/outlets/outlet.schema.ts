@@ -4,7 +4,10 @@ export const listOutletsSchema = z.object({
   query: z.object({
     page: z.coerce.number().int().positive().default(1),
     limit: z.coerce.number().int().positive().max(100).default(20),
-    is_active: z.coerce.boolean().optional(),
+    is_active: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform((v) => (v === 'true' ? true : v === 'false' ? false : undefined)),
     search: z.string().max(100).optional(),
   }),
 });

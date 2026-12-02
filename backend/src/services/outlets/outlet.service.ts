@@ -252,7 +252,7 @@ export async function createOutlet(
 
 /**
  * Updates an outlet's profile and settings.
- * Requires organization-wide access (Owner) or tables.manage permission at the outlet.
+ * Only organization-wide staff (Owner) can update outlets.
  */
 export async function updateOutlet(
   actor: StaffActor,
@@ -271,10 +271,10 @@ export async function updateOutlet(
     throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
   }
 
-  const { organizationWide, outletIds } = await getAccessibleOutletIds(actor);
+  const { organizationWide } = await getManageableOutletIds(actor);
 
-  if (!organizationWide && !outletIds.includes(outletId)) {
-    throw new AppError('FORBIDDEN', 'Outlet access denied', 403);
+  if (!organizationWide) {
+    throw new AppError('FORBIDDEN', 'Only Owner can update outlets', 403);
   }
 
   // Check if outlet exists in user's organization

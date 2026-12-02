@@ -38,22 +38,22 @@ outletsRouter.get(
   getOutletController,
 );
 
-// Create outlet - Owner only, plan-gated
+// Create outlet - Owner only, plan-gated.
 outletsRouter.post(
   '/',
   validate({ body: createOutletSchema.shape.body }),
   outletContextMiddleware,
-  requirePermission('outlets.manage'), // Owner has this
+  requirePermission('outlets.manage'),
   planLimitMiddleware('outlet'),
   createOutletController,
 );
 
-// Update outlet - tables.manage or Owner
+// Update outlet - Owner only
 outletsRouter.patch(
   '/:id',
   validate({ params: outletIdSchema.shape.params, body: updateOutletSchema.shape.body }),
   outletContextMiddleware,
-  requirePermission('tables.manage'),
+  requirePermission('outlets.manage'),
   updateOutletController,
 );
 
