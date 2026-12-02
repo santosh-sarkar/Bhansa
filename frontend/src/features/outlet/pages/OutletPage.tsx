@@ -1,332 +1,461 @@
 'use client'
 
-import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  ExternalLink,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Power,
+  RotateCcw,
+  Search,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Card,
+  CardContent,
   CardHeader,
   CardTitle,
-  CardContent,
-  CardFooter,
 } from '@/components/ui/card'
 import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from '@/components/ui/tabs'
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Separator } from '@/components/ui/separator'
-import { Loader2, Save, Building2, MapPin, Phone, Globe, Percent, Settings } from 'lucide-react'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import { routes } from '@/config/routes'
 import { useAuthStore } from '@/store/authStore'
-import { fetchOutlet, updateOutlet, type Outlet } from '@/features/outlet/services/outlet.api'
+import { isOwner } from '@/lib/roleUtils'
+import {
+  deactivateOutlet,
+  fetchOutlets,
+  reactivateOutlet,
+  setActiveOutlet,
+  type Outlet,
+} from '@/features/outlet/services/outlet.api'
+import { OutletFormDialog } from '@/features/outlet/components/outlet-form-dialog'
 
+const PAGE_SIZE = 10
 
-const outletSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  address: z.string().min(1, 'Address is required'),
-  phone: z.string().min(1, 'Phone is required'),
-  timezone: z.string().min(1, 'Timezone is required'),
-  taxPercent: z.number().min(0, 'Tax must be 0 or more').max(100, 'Tax cannot exceed 100%'),
-  serviceChargePercent: z.number().min(0, 'Service charge must be 0 or more').max(100, 'Service charge cannot exceed 100%'),
-})
-
-type OutletForm = z.infer<typeof outletSchema>
-
-function OutletFormSection({ outlet, isLoading }: { outlet: Outlet; isLoading: boolean }) {
-  const { register, handleSubmit, formState: { errors } } = useForm<OutletForm>({
-    resolver: zodResolver(outletSchema),
-    defaultValues: {
-      name: outlet.name,
-      address: outlet.address,
-      phone: outlet.phone,
-      timezone: outlet.timezone,
-      taxPercent: outlet.taxPercent,
-      serviceChargePercent: outlet.serviceChargePercent,
-    },
-  })
-
-  const queryClient = useQueryClient()
-
-  const mutation = useMutation({
-    mutationFn: (data: OutletForm) => updateOutlet(outlet.id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['outlet', outlet.id] })
-    },
-  })
-
-  const onSubmit = (data: OutletForm) => {
-    mutation.mutate(data)
-  }
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="name">Outlet Name</Label>
-          <div className="relative">
-            <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="name"
-              {...register('name')}
-              disabled={isLoading || mutation.isPending}
-              className="pl-10"
-              aria-invalid={!!errors.name}
-            />
-          </div>
-          {errors.name && <p className="text-sm text-destructive" role="alert">{errors.name.message}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="address">Address</Label>
-          <div className="relative">
-            <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="address"
-              {...register('address')}
-              disabled={isLoading || mutation.isPending}
-              className="pl-10"
-              aria-invalid={!!errors.address}
-            />
-          </div>
-          {errors.address && <p className="text-sm text-destructive" role="alert">{errors.address.message}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="phone">Phone</Label>
-          <div className="relative">
-            <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="phone"
-              type="tel"
-              {...register('phone')}
-              disabled={isLoading || mutation.isPending}
-              className="pl-10"
-              aria-invalid={!!errors.phone}
-            />
-          </div>
-          {errors.phone && <p className="text-sm text-destructive" role="alert">{errors.phone.message}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="timezone">Timezone</Label>
-          <div className="relative">
-            <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="timezone"
-              {...register('timezone')}
-              disabled={isLoading || mutation.isPending}
-              className="pl-10"
-              aria-invalid={!!errors.timezone}
-            />
-          </div>
-          {errors.timezone && <p className="text-sm text-destructive" role="alert">{errors.timezone.message}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="taxPercent">Tax % (VAT)</Label>
-          <div className="relative">
-            <Percent className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="taxPercent"
-              type="number"
-              step="0.01"
-              min="0"
-              max="100"
-              {...register('taxPercent', { valueAsNumber: true })}
-              disabled={isLoading || mutation.isPending}
-              className="pl-10"
-              aria-invalid={!!errors.taxPercent}
-            />
-          </div>
-          {errors.taxPercent && <p className="text-sm text-destructive" role="alert">{errors.taxPercent.message}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="serviceChargePercent">Service Charge %</Label>
-          <div className="relative">
-            <Percent className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="serviceChargePercent"
-              type="number"
-              step="0.01"
-              min="0"
-              max="100"
-              {...register('serviceChargePercent', { valueAsNumber: true })}
-              disabled={isLoading || mutation.isPending}
-              className="pl-10"
-              aria-invalid={!!errors.serviceChargePercent}
-            />
-          </div>
-          {errors.serviceChargePercent && <p className="text-sm text-destructive" role="alert">{errors.serviceChargePercent.message}</p>}
-        </div>
-      </div>
-
-      <CardFooter className="flex justify-end">
-        <Button type="submit" disabled={isLoading || mutation.isPending}>
-          {mutation.isPending ? (
-            <>
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            <>
-              <Save className="h-4 w-4 mr-2" />
-              Save Changes
-            </>
-          )}
-        </Button>
-      </CardFooter>
-    </form>
-  )
+function useDebouncedValue<T>(value: T, delayMs = 300) {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs)
+    return () => clearTimeout(timer)
+  }, [value, delayMs])
+  return debounced
 }
 
-function DeactivateSection({ outletId, outletName, isActive }: { outletId: string; outletName: string; isActive: boolean }) {
-  const queryClient = useQueryClient()
-  const [showConfirm, setShowConfirm] = useState(false)
-
-  const mutation = useMutation({
-    mutationFn: () => import('@/features/outlet/services/outlet.api').then(m => m.deactivateOutlet(outletId)),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['outlet', outletId] })
-      setShowConfirm(false)
-    },
-  })
-
-  if (!isActive) {
-    return (
-      <Alert className="border-destructive/20 bg-destructive/5">
-        <AlertDescription className="flex items-center justify-between">
-          <span>This outlet is deactivated. No new orders can be placed.</span>
-          <Button variant="outline" size="sm" onClick={() => setShowConfirm(true)}>
-            Reactivate
-          </Button>
-        </AlertDescription>
-      </Alert>
-    )
-  }
-
+function OutletsTableSkeleton() {
   return (
-    <Alert variant="destructive" className="border-destructive/20 bg-destructive/5">
-      <AlertDescription className="flex items-center justify-between">
-        <span>Deactivating will block new orders but keep all history.</span>
-        <Button variant="outline" onClick={() => setShowConfirm(true)} disabled={mutation.isPending}>
-          Deactivate Outlet
-        </Button>
-      </AlertDescription>
-    </Alert>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Outlet</TableHead>
+          <TableHead>Phone</TableHead>
+          <TableHead>Tax %</TableHead>
+          <TableHead>Service Charge %</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead className="text-right">Actions</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {[...Array(4)].map((_, i) => (
+          <TableRow key={i}>
+            <TableCell>
+              <Skeleton className="mb-1 h-4 w-32" />
+              <Skeleton className="h-3 w-44" />
+            </TableCell>
+            <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+            <TableCell><Skeleton className="h-4 w-12" /></TableCell>
+            <TableCell><Skeleton className="h-4 w-12" /></TableCell>
+            <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+            <TableCell><Skeleton className="ml-auto h-8 w-8" /></TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 
 export default function OutletPage() {
-  const { getCurrentOutletId } = useAuthStore()
-  const outletId = getCurrentOutletId()
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  const { user, getCurrentOutletId } = useAuthStore()
+  const currentOutletId = getCurrentOutletId()
 
-  const { data: outlet, isLoading, error } = useQuery({
-    queryKey: ['outlet', outletId],
-    queryFn: () => fetchOutlet(outletId!),
-    enabled: !!outletId,
+  // Outlet management (create, update, deactivate, reactivate) is owner-only.
+  const canManageOutlets = isOwner(user)
+  const canEditOutlets = canManageOutlets
+
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search.trim())
+
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingOutlet, setEditingOutlet] = useState<Outlet | null>(null)
+  const [outletToDeactivate, setOutletToDeactivate] = useState<Outlet | null>(null)
+
+  const {
+    data,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['outlets', 'list', page, debouncedSearch],
+    queryFn: () =>
+      fetchOutlets({ page, limit: PAGE_SIZE, search: debouncedSearch || undefined }),
   })
 
-  if (!outletId) {
-    return (
-      <div className="text-center py-12">
-        <Building2 className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-        <h2 className="text-xl font-bold mb-2">No outlet selected</h2>
-        <p className="text-muted-foreground">Please select an outlet from the header to manage its settings.</p>
-      </div>
-    )
+  const outlets = data?.data ?? []
+  const meta = data?.meta
+
+  const activateMutation = useMutation({
+    mutationFn: setActiveOutlet,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      queryClient.invalidateQueries({ queryKey: ['outlets', 'list'] })
+    },
+  })
+
+  const deactivateMutation = useMutation({
+    mutationFn: (outletId: string) => deactivateOutlet(outletId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['outlets', 'list'] })
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      setOutletToDeactivate(null)
+    },
+  })
+
+  const reactivateMutation = useMutation({
+    mutationFn: (outletId: string) => reactivateOutlet(outletId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['outlets', 'list'] })
+      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+    },
+  })
+
+  const openCreate = () => {
+    setEditingOutlet(null)
+    setFormOpen(true)
   }
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 w-48 bg-muted rounded" />
-          <div className="h-4 w-64 bg-muted rounded" />
-        </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>Outlet Settings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-6 md:grid-cols-2">
-              {[...Array(6)].map((_, i) => (
-                <div key={i} className="space-y-2">
-                  <div className="h-4 w-24 bg-muted rounded" />
-                  <div className="h-10 bg-muted rounded" />
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    )
+  const openEdit = (outlet: Outlet) => {
+    setEditingOutlet(outlet)
+    setFormOpen(true)
   }
 
-  if (error) {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>Failed to load outlet settings: {error.message}</AlertDescription>
-      </Alert>
-    )
+  // Opening a dialog synchronously from a menu item lets the menu's focus
+  // restoration compete with the dialog. Defer it until the menu has closed.
+  const pendingActionRef = useRef<{ kind: 'edit' | 'deactivate'; outlet: Outlet } | null>(null)
+
+  const handleMenuClosed = (open: boolean) => {
+    if (open) return
+    const action = pendingActionRef.current
+    if (!action) return
+    pendingActionRef.current = null
+    if (action.kind === 'edit') {
+      openEdit(action.outlet)
+    } else {
+      setOutletToDeactivate(action.outlet)
+    }
   }
 
-  if (!outlet) {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>Outlet not found</AlertDescription>
-      </Alert>
-    )
-  }
+  const actionError =
+    activateMutation.error ?? deactivateMutation.error ?? reactivateMutation.error
+
+  const totalPages = meta?.totalPages ?? 1
+  const total = meta?.total ?? 0
+  const showEmpty = !isLoading && !error && outlets.length === 0
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">{outlet.name}</h1>
-        <p className="text-muted-foreground">Manage outlet settings, tax, and service charges.</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Outlets</h1>
+          <p className="text-muted-foreground">Manage your outlets, tax, and service charges.</p>
+        </div>
+        {canManageOutlets && (
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Add Outlet
+          </Button>
+        )}
       </div>
 
-      <Tabs defaultValue="settings" className=" flex flex-col">
-        <TabsList>
-          <TabsTrigger value="settings">
-            <Settings className="h-4 w-4 mr-2" />
-            Settings
-          </TabsTrigger>
-        </TabsList>
+      {actionError && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription role="alert">{actionError.message}</AlertDescription>
+        </Alert>
+      )}
 
-        <TabsContent value="settings" className="space-y-3">
-          <Card>
-            <CardHeader>
-              <CardTitle>Basic Information</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <OutletFormSection outlet={outlet} isLoading={isLoading} />
-            </CardContent>
-          </Card>
+      <Card>
+        <CardHeader className="flex flex-col gap-3 pb-2 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle>All Outlets</CardTitle>
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              placeholder="Search outlets..."
+              aria-label="Search outlets"
+              className="pl-9"
+            />
+          </div>
+        </CardHeader>
+        <CardContent>
+          {error && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription className="flex items-center justify-between gap-4">
+                <span>Could not load outlets: {error.message}</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
 
-          <Separator />
+          {isLoading ? (
+            <OutletsTableSkeleton />
+          ) : showEmpty ? (
+            <div className="py-12 text-center">
+              <Building2 className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
+              <h3 className="mb-2 text-lg font-medium text-foreground">
+                {debouncedSearch ? 'No outlets match your search' : 'No outlets yet'}
+              </h3>
+              <p className="mb-4 text-muted-foreground">
+                {debouncedSearch
+                  ? 'Try a different name.'
+                  : 'Create your first outlet to start taking orders.'}
+              </p>
+              {canManageOutlets && !debouncedSearch && (
+                <Button onClick={openCreate}>
+                  <Plus className="h-4 w-4" />
+                  Add Outlet
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Outlet</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead>Tax %</TableHead>
+                    <TableHead>Service Charge %</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {outlets.map((outlet) => {
+                    const isCurrent = outlet.id === currentOutletId
+                    return (
+                      <TableRow key={outlet.id}>
+                        <TableCell className="whitespace-normal">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{outlet.name}</span>
+                            {isCurrent && (
+                              <Badge variant="outline" className="text-[10px]">
+                                Current
+                              </Badge>
+                            )}
+                          </div>
+                          {outlet.address && (
+                            <p className="text-sm text-muted-foreground">{outlet.address}</p>
+                          )}
+                        </TableCell>
+                        <TableCell>{outlet.phone || '—'}</TableCell>
+                        <TableCell>{outlet.taxPercent.toFixed(2)}%</TableCell>
+                        <TableCell>{outlet.serviceChargePercent.toFixed(2)}%</TableCell>
+                        <TableCell>
+                          <Badge variant={outlet.isActive ? 'default' : 'secondary'}>
+                            {outlet.isActive ? 'Active' : 'Inactive'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu onOpenChangeComplete={handleMenuClosed}>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Actions for ${outlet.name}`}
+                                />
+                              }
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48">
+                              <DropdownMenuItem
+                                onSelect={() => router.push(routes.ownerOutletDetail(outlet.id))}
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                                View details
+                              </DropdownMenuItem>
+                              {canEditOutlets && (
+                                <DropdownMenuItem
+                                  onSelect={() => {
+                                    pendingActionRef.current = { kind: 'edit', outlet }
+                                  }}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                  Edit
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem
+                                onSelect={() => activateMutation.mutate(outlet.id)}
+                                disabled={
+                                  isCurrent ||
+                                  !outlet.isActive ||
+                                  activateMutation.isPending ||
+                                  deactivateMutation.isPending
+                                }
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
+                                Set as active
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              {outlet.isActive ? (
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onSelect={() => {
+                                    pendingActionRef.current = { kind: 'deactivate', outlet }
+                                  }}
+                                  disabled={!canManageOutlets}
+                                >
+                                  <Power className="h-4 w-4" />
+                                  Deactivate
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem
+                                  onSelect={() => reactivateMutation.mutate(outlet.id)}
+                                  disabled={!canEditOutlets || reactivateMutation.isPending}
+                                >
+                                  <RotateCcw className="h-4 w-4" />
+                                  Reactivate
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Outlet Status</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <DeactivateSection
-                outletId={outlet.id}
-                outletName={outlet.name}
-                isActive={outlet.isActive}
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+              <div className="mt-4 flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  {total > 0
+                    ? `Showing ${(meta?.page ?? 1) === 1 ? 1 : ((meta?.page ?? 1) - 1) * (meta?.limit ?? PAGE_SIZE) + 1}–${Math.min(
+                        (meta?.page ?? 1) * (meta?.limit ?? PAGE_SIZE),
+                        total,
+                      )} of ${total}`
+                    : 'No outlets'}
+                  {isFetching && !isLoading ? ' · Updating…' : ''}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1 || isFetching}
+                  >
+                    Previous
+                  </Button>
+                  <span className="px-1">
+                    Page {meta?.page ?? page} of {totalPages || 1}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => p + 1)}
+                    disabled={page >= totalPages || isFetching}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Create / edit */}
+      <OutletFormDialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open)
+          if (!open) setEditingOutlet(null)
+        }}
+        outlet={editingOutlet}
+        onSuccess={() => queryClient.invalidateQueries({ queryKey: ['outlets', 'list'] })}
+      />
+
+      {/* Deactivate confirmation */}
+      <AlertDialog
+        open={!!outletToDeactivate}
+        onOpenChange={(open) => !open && setOutletToDeactivate(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Deactivate {outletToDeactivate?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              New orders will be blocked for this outlet. Historical data is kept and you can
+              reactivate it later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deactivateMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deactivateMutation.isPending}
+              onClick={() => {
+                if (outletToDeactivate) deactivateMutation.mutate(outletToDeactivate.id)
+              }}
+            >
+              {deactivateMutation.isPending ? 'Deactivating...' : 'Deactivate'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

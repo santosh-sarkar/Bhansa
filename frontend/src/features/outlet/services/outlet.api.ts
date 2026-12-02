@@ -80,28 +80,38 @@ export async function fetchOutlets(params?: {
 }
 
 export async function fetchOutlet(id: string): Promise<Outlet> {
-  const result = await api.get<{ outlet: BackendOutlet }>(`/outlets/${id}`)
+  // The backend requires an accessible X-Outlet-Id header for /outlets/:id.
+  // Use the outlet being viewed so it also works when it is not the active one.
+  const result = await api.get<{ outlet: BackendOutlet }>(`/outlets/${id}`, { outletId: id })
   if (result.error) throw new Error(result.error.message)
   return mapOutlet(result.data!.outlet)
 }
 
 export async function updateOutlet(id: string, data: UpdateOutletInput): Promise<Outlet> {
-  const result = await api.patch<{ outlet: BackendOutlet }>(`/outlets/${id}`, {
-    name: data.name,
-    address: data.address,
-    phone: data.phone,
-    timezone: data.timezone,
-    tax_percent: data.taxPercent,
-    service_charge_percent: data.serviceChargePercent,
-    is_active: data.isActive,
-  })
+  const result = await api.patch<{ outlet: BackendOutlet }>(
+    `/outlets/${id}`,
+    {
+      name: data.name,
+      address: data.address,
+      phone: data.phone,
+      timezone: data.timezone,
+      tax_percent: data.taxPercent,
+      service_charge_percent: data.serviceChargePercent,
+      is_active: data.isActive,
+    },
+    { outletId: id },
+  )
   if (result.error) throw new Error(result.error.message)
   return mapOutlet(result.data!.outlet)
 }
 
 export async function deactivateOutlet(id: string): Promise<void> {
-  const result = await api.patch(`/outlets/${id}/deactivate`)
+  const result = await api.patch(`/outlets/${id}/deactivate`, undefined, { outletId: id })
   if (result.error) throw new Error(result.error.message)
+}
+
+export async function reactivateOutlet(id: string): Promise<Outlet> {
+  return updateOutlet(id, { isActive: true })
 }
 
 export async function createOutlet(data: Omit<UpdateOutletInput, 'isActive'> & { name: string; address: string }): Promise<Outlet> {
