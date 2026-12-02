@@ -17,6 +17,7 @@ import '@/swagger/paths/tables';
 import '@/swagger/paths/public/table';
 import '@/swagger/paths/public/session';
 import '@/swagger/paths/public/order';
+import '@/swagger/paths/public/plans';
 import '@/swagger/paths/analytics';
 import '@/swagger/paths/analytics-consolidated';
 import '@/swagger/paths/analytics-inventory-report';

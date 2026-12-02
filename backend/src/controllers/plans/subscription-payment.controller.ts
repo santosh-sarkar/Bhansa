@@ -90,13 +90,13 @@ export const listSubscriptionPaymentsController: RequestHandler = async (req, re
 
 export const initiateSubscriptionEsewaController: RequestHandler = async (req, res, next) => {
   try {
-    const { period_months } = req.body as { period_months: number };
+    const { period_months, plan_id } = req.body as { period_months: number; plan_id?: string };
 
     if (!period_months || period_months < 1 || period_months > 12) {
       return next(new AppError('VALIDATION_ERROR', 'period_months must be between 1 and 12', 400));
     }
 
-    const result = await initiateSubscriptionEsewa(req.user!, period_months);
+    const result = await initiateSubscriptionEsewa(req.user!, period_months, plan_id);
 
     sendSuccess(res, result);
   } catch (error) {

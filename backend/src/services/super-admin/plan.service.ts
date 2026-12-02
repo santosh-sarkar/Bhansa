@@ -234,6 +234,13 @@ export async function deletePlan(planId: string): Promise<{ success: boolean }> 
     throw new AppError('CONFLICT', 'Cannot delete plan with active subscriptions', 409);
   }
 
+  const pendingPlanPayments = await prisma.subscriptionPayment.count({
+    where: { plan_id: planId, status: 'pending' },
+  });
+  if (pendingPlanPayments > 0) {
+    throw new AppError('CONFLICT', 'Cannot delete plan with pending subscription payments', 409);
+  }
+
   await prisma.plan.delete({
     where: { id: planId },
   });

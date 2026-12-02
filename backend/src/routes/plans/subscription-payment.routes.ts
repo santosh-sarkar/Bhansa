@@ -27,6 +27,7 @@ const submitSubscriptionPaymentSchema = z.object({
 
 const initiateSubscriptionEsewaSchema = z.object({
   body: z.object({
+    plan_id: z.string().uuid().optional(),
     period_months: z.coerce.number().int().positive().max(12),
   }),
 });

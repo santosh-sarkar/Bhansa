@@ -19,6 +19,13 @@ export interface SubscriptionPlan {
   features: Record<string, unknown>
 }
 
+export type PublicSubscriptionPlan = SubscriptionPlan
+
+export async function fetchPublicSubscriptionPlans(): Promise<PublicSubscriptionPlan[]> {
+  const result = await unwrap(api.get<{ plans: PublicSubscriptionPlan[] }>('/public/plans'))
+  return result.plans
+}
+
 export interface SubscriptionUsage {
   outlets: { current: number; limit: number }
   staff: { current: number; limit: number | null }
@@ -66,6 +73,7 @@ export async function submitCustomPlanRequest(data: CustomPlanRequestInput): Pro
 }
 
 export interface SubscriptionEsewaInitiateInput {
+  plan_id?: string
   period_months: number
 }
 
@@ -93,6 +101,7 @@ export async function verifySubscriptionEsewa(data: { data: string }): Promise<S
 export interface SubscriptionPaymentListResponse {
   id: string
   subscription_id: string
+  plan_name: string | null
   amount: string
   reference: string
   status: 'pending' | 'paid' | 'failed' | 'cancelled'

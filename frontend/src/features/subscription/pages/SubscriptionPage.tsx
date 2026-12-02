@@ -11,20 +11,21 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
-import { X, AlertCircle, Clock, DollarSign, Loader2, RefreshCw, CreditCard, Mail, Send, CheckCircle, Shield, Plus, Calendar } from 'lucide-react'
+import { X, AlertCircle, Clock, DollarSign, Loader2, RefreshCw, CreditCard, Send, CheckCircle, Shield, Calendar, ArrowRight, Building2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/authStore'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import {
   fetchSubscription,
+  fetchPublicSubscriptionPlans,
   submitCustomPlanRequest,
   initiateSubscriptionEsewa,
   fetchSubscriptionPayments,
   type SubscriptionDetail,
+  type PublicSubscriptionPlan,
   type CustomPlanRequestInput,
-  type SubscriptionPaymentListResponse,
 } from '@/features/subscription/services/subscription.api'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -142,7 +143,17 @@ const esewaPaymentSchema = z.object({
 
 type EsewaPaymentForm = z.infer<typeof esewaPaymentSchema>
 
-function EsewaPaymentForm({ plan, onSuccess }: { plan: { price_monthly: string; name: string }; onSuccess: () => void }) {
+function formatPlanPrice(amount: string | number, currency = 'NPR') {
+  const value = typeof amount === 'string' ? Number.parseFloat(amount) : amount
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(Number.isFinite(value) ? value : 0)
+}
+
+function EsewaPaymentForm({ plan, onSuccess }: { plan: PublicSubscriptionPlan; onSuccess: () => void }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -165,7 +176,7 @@ function EsewaPaymentForm({ plan, onSuccess }: { plan: { price_monthly: string; 
     setIsSubmitting(true)
     setError(null)
     try {
-      const result = await initiateSubscriptionEsewa({ period_months: data.period_months })
+      const result = await initiateSubscriptionEsewa({ plan_id: plan.id, period_months: data.period_months })
 
       // Create a form and submit to eSewa
       const form = document.createElement('form')
@@ -198,7 +209,7 @@ function EsewaPaymentForm({ plan, onSuccess }: { plan: { price_monthly: string; 
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="period_months">Renewal Period *</Label>
+        <Label htmlFor="period_months">Billing period</Label>
         <Select
           value={watch('period_months') ?? '1'}
           onValueChange={(value) => setValue('period_months', Number(value))}
@@ -208,19 +219,19 @@ function EsewaPaymentForm({ plan, onSuccess }: { plan: { price_monthly: string; 
             <SelectValue placeholder="Select period" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="1">1 month (NPR {formatCurrency(monthlyPrice * 1)})</SelectItem>
-            <SelectItem value="3">3 months (NPR {formatCurrency(monthlyPrice * 3)})</SelectItem>
-            <SelectItem value="6">6 months (NPR {formatCurrency(monthlyPrice * 6)})</SelectItem>
-            <SelectItem value="12">12 months (NPR {formatCurrency(monthlyPrice * 12)})</SelectItem>
+            <SelectItem value="1">1 month ({formatPlanPrice(monthlyPrice, plan.currency)})</SelectItem>
+            <SelectItem value="3">3 months ({formatPlanPrice(monthlyPrice * 3, plan.currency)})</SelectItem>
+            <SelectItem value="6">6 months ({formatPlanPrice(monthlyPrice * 6, plan.currency)})</SelectItem>
+            <SelectItem value="12">12 months ({formatPlanPrice(monthlyPrice * 12, plan.currency)})</SelectItem>
           </SelectContent>
         </Select>
         {errors.period_months && <p className="text-sm text-destructive">{errors.period_months.message}</p>}
       </div>
 
       <div className="p-4 bg-muted rounded-lg">
-        <p className="text-sm text-muted-foreground mb-2">You will be redirected to eSewa to complete the payment.</p>
-        <p className="text-sm font-medium">Monthly price: {formatCurrency(monthlyPrice)}</p>
-        <p className="text-sm font-medium">Total: {formatCurrency(monthlyPrice * (watch('period_months') || 1))}</p>
+        <p className="text-sm text-muted-foreground mb-3">You’ll continue to eSewa to complete your secure payment.</p>
+        <div className="flex justify-between text-sm"><span className="text-muted-foreground">{plan.name} · {watch('period_months') || 1} month(s)</span><span>{formatPlanPrice(monthlyPrice * (watch('period_months') || 1), plan.currency)}</span></div>
+        <div className="mt-3 flex justify-between border-t pt-3 font-semibold"><span>Total due today</span><span>{formatPlanPrice(monthlyPrice * (watch('period_months') || 1), plan.currency)}</span></div>
       </div>
 
       <Button type="submit" disabled={isSubmitting} className="w-full">
@@ -232,7 +243,7 @@ function EsewaPaymentForm({ plan, onSuccess }: { plan: { price_monthly: string; 
         ) : (
           <>
             <CreditCard className="h-4 w-4 mr-2" />
-            Pay with eSewa
+            Continue to eSewa
           </>
         )}
       </Button>
@@ -397,7 +408,7 @@ function PaymentsList({ subscriptionId }: { subscriptionId: string }) {
                   {paymentStatusConfig[payment.status]?.icon}
                 </div>
                 <div>
-                  <p className="font-medium">{payment.provider === 'esewa' ? 'eSewa' : payment.provider}</p>
+                  <p className="font-medium">{payment.plan_name ?? (payment.provider === 'esewa' ? 'eSewa' : payment.provider)}</p>
                   <p className="text-sm text-muted-foreground">
                     {payment.period_months} month{payment.period_months > 1 ? 's' : ''} • {formatCurrency(payment.amount)}
                   </p>
@@ -428,9 +439,14 @@ export default function SubscriptionPage() {
     enabled: canManageBilling,
   })
 
-  const [showPaymentForm, setShowPaymentForm] = useState(false)
+  const { data: publicPlans = [], isLoading: isPlansLoading, error: plansError, refetch: refetchPlans } = useQuery({
+    queryKey: ['public-subscription-plans'],
+    queryFn: fetchPublicSubscriptionPlans,
+    enabled: canManageBilling,
+  })
+
+  const [selectedPlan, setSelectedPlan] = useState<PublicSubscriptionPlan | null>(null)
   const [showCustomPlanForm, setShowCustomPlanForm] = useState(false)
-  const [paymentOutlets] = useState<{ id: string; name: string }[]>([])
 
   if (!canManageBilling) {
     return (
@@ -474,12 +490,8 @@ export default function SubscriptionPage() {
 
   const sub = subscription
   const statusConfig = subscriptionStatusConfig[sub?.status ?? 'cancelled']
-  const isInGrace = sub?.status === 'grace'
-  const isSuspended = sub?.status === 'suspended'
-  const isCancelled = sub?.status === 'cancelled'
-
   const handlePaymentSuccess = () => {
-    setShowPaymentForm(false)
+    setSelectedPlan(null)
     queryClient.invalidateQueries({ queryKey: ['subscription'] })
     queryClient.invalidateQueries({ queryKey: ['subscription', 'payments'] })
   }
@@ -543,7 +555,7 @@ export default function SubscriptionPage() {
       </Card>
 
       {/* Plan Details & Usage */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div>
         {/* Plan Info */}
         <Card>
           <CardHeader>
@@ -556,8 +568,14 @@ export default function SubscriptionPage() {
           <CardContent className="space-y-4">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Monthly Price</span>
-              <span className="font-heading text-xl font-bold">{formatCurrency(sub?.plan?.price_monthly ?? '0')} / month</span>
+              <span className="font-heading text-xl font-bold">{formatPlanPrice(sub?.plan?.price_monthly ?? '0', sub?.plan?.currency)} / month</span>
             </div>
+            {Number(sub?.plan?.price_monthly ?? 0) > 0 && (
+              <Button variant="outline" className="w-full" onClick={() => sub?.plan && setSelectedPlan(sub.plan)}>
+                <CreditCard className="mr-2 h-4 w-4" />
+                Renew current plan
+              </Button>
+            )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">Multi-outlet</span>
               <Badge variant={sub?.plan?.multi_outlet_enabled ? 'default' : 'secondary'}>
@@ -614,69 +632,110 @@ export default function SubscriptionPage() {
           </CardContent>
         </Card>
 
-        {/* Actions / Payments / Custom Plan */}
-        <Tabs defaultValue="payments" className="h-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="payments">
-              <DollarSign className="h-4 w-4 mr-2" />
-              Payments
-            </TabsTrigger>
-            <TabsTrigger value="custom-plan">
-              <Mail className="h-4 w-4 mr-2" />
-              Custom Plan
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="payments" className="mt-4 space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="font-medium">Payment History</h4>
-              <Button size="sm" variant="outline" onClick={() => setShowPaymentForm(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Pay with eSewa
-              </Button>
-            </div>
-
-            <Suspense fallback={<div className="space-y-3">{[...Array(3)].map((_, i) => (<Skeleton key={i} className="h-14" />))}</div>}>
-              <PaymentsList subscriptionId={sub?.id ?? ''} />
-            </Suspense>
-          </TabsContent>
-
-          <TabsContent value="custom-plan" className="mt-4 space-y-4">
-            <div className="space-y-4">
-              <div>
-                <h4 className="font-medium">Request Custom Plan</h4>
-                <p className="text-sm text-muted-foreground">Need more outlets, staff, or features? Submit a request and our team will contact you.</p>
-              </div>
-              <Card>
-                <CardContent className="pt-6">
-                  <CustomPlanForm onSuccess={handleCustomPlanSuccess} />
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
-        </Tabs>
       </div>
 
-      {/* Payment Form Dialog */}
-      {showPaymentForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-background w-full max-w-md mx-4 rounded-lg border shadow-lg p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">Pay with eSewa</h3>
-              <Button variant="ghost" size="icon" onClick={() => setShowPaymentForm(false)}>
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-            <EsewaPaymentForm
-              plan={sub?.plan ?? { price_monthly: '0', name: '' }}
-              onSuccess={() => {
-                setShowPaymentForm(false)
-                queryClient.invalidateQueries({ queryKey: ['subscription'] })
-              }}
-            />
+      <section aria-labelledby="available-plans-heading" className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-medium text-primary">Plans</p>
+            <h2 id="available-plans-heading" className="text-2xl font-bold tracking-tight">Choose the right plan</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Compare limits and features. Your selected plan begins after eSewa confirms payment.</p>
           </div>
+          <Button variant="outline" onClick={() => setShowCustomPlanForm(true)}>
+            <Building2 className="mr-2 h-4 w-4" />
+            Need a custom plan?
+          </Button>
         </div>
-      )}
+
+        {isPlansLoading ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map((n) => <Skeleton key={n} className="h-72 rounded-xl" />)}</div>
+        ) : plansError ? (
+          <Alert variant="destructive">
+            <AlertDescription className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <span>Unable to load plans: {plansError.message}</span>
+              <Button variant="outline" size="sm" onClick={() => refetchPlans()}>Retry</Button>
+            </AlertDescription>
+          </Alert>
+        ) : publicPlans.length === 0 ? (
+          <Card className="border-dashed">
+            <CardContent className="flex flex-col items-center py-10 text-center">
+              <div className="mb-4 rounded-full bg-muted p-3"><CreditCard className="h-6 w-6 text-muted-foreground" /></div>
+              <h3 className="font-semibold">Paid plans are not available yet</h3>
+              <p className="mt-1 max-w-md text-sm text-muted-foreground">Your current subscription remains in place. Contact our team if your restaurant needs a tailored setup.</p>
+              <Button className="mt-4" onClick={() => setShowCustomPlanForm(true)}>Request a custom plan</Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {publicPlans.map((plan) => {
+              const isCurrentPlan = sub?.plan?.id === plan.id
+              const featureEntries = Object.entries(plan.features).filter(([, enabled]) => Boolean(enabled))
+              return (
+                <Card key={plan.id} className={cn('flex flex-col overflow-hidden transition-shadow hover:shadow-md', isCurrentPlan && 'border-primary ring-1 ring-primary/20')}>
+                  <CardHeader className="pb-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-xl">{plan.name}</CardTitle>
+                        <CardDescription className="mt-1">{plan.multi_outlet_enabled ? 'Built for growing restaurant groups' : 'Everything you need to run your restaurant'}</CardDescription>
+                      </div>
+                      {isCurrentPlan && <Badge>Current plan</Badge>}
+                    </div>
+                    <div className="pt-3">
+                      <span className="font-heading text-3xl font-bold">{formatPlanPrice(plan.price_monthly, plan.currency)}</span>
+                      <span className="ml-1 text-sm text-muted-foreground">/ month</span>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="flex flex-1 flex-col">
+                    <div className="space-y-3 border-y py-4 text-sm">
+                      <div className="flex items-center justify-between"><span className="text-muted-foreground">Outlets</span><span className="font-medium">{plan.max_outlets}</span></div>
+                      <div className="flex items-center justify-between"><span className="text-muted-foreground">Staff</span><span className="font-medium">{plan.max_staff ?? 'Unlimited'}</span></div>
+                      <div className="flex items-center justify-between"><span className="text-muted-foreground">Menu items</span><span className="font-medium">{plan.max_menu_items ?? 'Unlimited'}</span></div>
+                      {featureEntries.map(([feature]) => <div key={feature} className="flex items-center gap-2 text-muted-foreground"><CheckCircle className="h-4 w-4 shrink-0 text-primary" />{feature.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())}</div>)}
+                    </div>
+                    <Button className="mt-5 w-full" variant={isCurrentPlan ? 'outline' : 'default'} disabled={isCurrentPlan} onClick={() => setSelectedPlan(plan)}>
+                      {isCurrentPlan ? 'Your current plan' : 'Choose this plan'}
+                      {!isCurrentPlan && <ArrowRight className="ml-2 h-4 w-4" />}
+                    </Button>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="payment-history-heading" className="space-y-4">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h2 id="payment-history-heading" className="text-xl font-semibold tracking-tight">Payment history</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Receipts and status for your recent subscription payments.</p>
+          </div>
+          <DollarSign className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </div>
+        <Suspense fallback={<div className="space-y-3">{[...Array(3)].map((_, i) => (<Skeleton key={i} className="h-14" />))}</div>}>
+          <PaymentsList subscriptionId={sub?.id ?? ''} />
+        </Suspense>
+      </section>
+
+      <Dialog open={!!selectedPlan} onOpenChange={(open) => { if (!open) setSelectedPlan(null) }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Subscribe to {selectedPlan?.name}</DialogTitle>
+            <DialogDescription>Choose a billing period and review the total before continuing to eSewa.</DialogDescription>
+          </DialogHeader>
+          {selectedPlan && <EsewaPaymentForm plan={selectedPlan} onSuccess={handlePaymentSuccess} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showCustomPlanForm} onOpenChange={setShowCustomPlanForm}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Tell us what your restaurant needs</DialogTitle>
+            <DialogDescription>Share your outlet count and requirements. Our team will review your request and contact you.</DialogDescription>
+          </DialogHeader>
+          <CustomPlanForm onSuccess={handleCustomPlanSuccess} />
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

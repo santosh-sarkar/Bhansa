@@ -31,6 +31,7 @@ export interface SubscriptionPaymentListItem {
   id: string;
   organization_id: string;
   subscription_id: string;
+  plan_name: string | null;
   amount: string;
   reference: string;
   status: string;
@@ -336,6 +337,7 @@ export async function listSubscriptionPayments(
     prisma.subscriptionPayment.findMany({
       where,
       include: {
+        plan: { select: { name: true } },
         subscription: {
           include: {
             plan: { select: { name: true, price_monthly: true } },
@@ -358,6 +360,7 @@ export async function listSubscriptionPayments(
       organization_id: payment.organization_id,
       organization_name: payment.organization?.name ?? null,
       subscription_id: payment.subscription_id,
+      plan_name: payment.plan?.name ?? null,
       amount: payment.amount.toString(),
       reference: payment.reference,
       status: payment.status,
@@ -463,7 +466,7 @@ export async function verifySubscriptionEsewa(
 
   const payment = await prisma.subscriptionPayment.findFirst({
     where: { transaction_uuid: transactionUuid, organization_id: actor.organization_id, provider: 'esewa' },
-    include: { subscription: { select: { current_period_end: true, status: true } } },
+    include: { subscription: { select: { current_period_end: true, plan_id: true, status: true } } },
   });
   if (!payment) throw new AppError('NOT_FOUND', 'Subscription payment not found', 404);
 
@@ -546,17 +549,25 @@ export async function verifySubscriptionEsewa(
     if (claimed.count === 1) {
       const subscription = await tx.subscription.findUnique({
         where: { id: payment.subscription_id },
-        select: { current_period_end: true },
+        select: { current_period_end: true, plan_id: true },
       });
       if (!subscription) throw new AppError('NOT_FOUND', 'Subscription not found', 404);
-      const baseDate = subscription.current_period_end && subscription.current_period_end > now
+      const selectedPlanId = payment.plan_id ?? subscription.plan_id;
+      const isPlanChange = selectedPlanId !== subscription.plan_id;
+      const baseDate = !isPlanChange && subscription.current_period_end && subscription.current_period_end > now
         ? new Date(subscription.current_period_end)
         : now;
       const currentPeriodEnd = new Date(baseDate);
       currentPeriodEnd.setMonth(currentPeriodEnd.getMonth() + payment.period_months);
       await tx.subscription.update({
         where: { id: payment.subscription_id },
-        data: { status: 'active', current_period_end: currentPeriodEnd, grace_ends_at: null },
+        data: {
+          plan_id: selectedPlanId,
+          status: 'active',
+          trial_ends_at: null,
+          current_period_end: currentPeriodEnd,
+          grace_ends_at: null,
+        },
       });
     }
 
@@ -582,6 +593,7 @@ export async function verifySubscriptionEsewa(
 export async function initiateSubscriptionEsewa(
   actor: StaffActor,
   periodMonths: number,
+  selectedPlanId?: string,
 ): Promise<InitiateSubscriptionEsewaResult> {
   if (!actor.organization_id) {
     throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
@@ -595,12 +607,28 @@ export async function initiateSubscriptionEsewa(
 
   // Get the organization's subscription
   const subscription = await prisma.subscription.findFirst({
-    where: { organization_id: actor.organization_id },
+    where: {
+      organization_id: actor.organization_id,
+      status: { in: ['trialing', 'active', 'grace', 'suspended'] },
+    },
+    orderBy: { created_at: 'desc' },
     include: { plan: true },
   });
 
   if (!subscription) {
     throw new AppError('NOT_FOUND', 'No active subscription found', 404);
+  }
+
+  const plan = selectedPlanId
+    ? await prisma.plan.findFirst({
+        where: { id: selectedPlanId, is_public: true, price_monthly: { gt: 0 } },
+      })
+    : subscription.plan;
+  if (!plan) {
+    throw new AppError('NOT_FOUND', 'Selected public paid plan not found', 404);
+  }
+  if (plan.price_monthly.lte(0)) {
+    throw new AppError('VALIDATION_ERROR', 'A paid plan is required for eSewa checkout', 400);
   }
 
   // Check if subscription is in a state that allows renewal
@@ -618,7 +646,7 @@ export async function initiateSubscriptionEsewa(
   });
 
   // Compute amount from plan price
-  const monthlyPrice = subscription.plan.price_monthly;
+  const monthlyPrice = plan.price_monthly;
   const amount = monthlyPrice.mul(periodMonths);
 
   // Generate transaction UUID
@@ -629,6 +657,7 @@ export async function initiateSubscriptionEsewa(
     data: {
       organization_id: actor.organization_id,
       subscription_id: subscription.id,
+      plan_id: plan.id,
       amount,
       reference: '',
       status: 'pending',

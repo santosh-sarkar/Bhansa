@@ -40,6 +40,7 @@ const subscriptionPaymentDetailSchema = z.object({
 const subscriptionPaymentListItemSchema = z.object({
   id: z.string().uuid(),
   subscription_id: z.string().uuid(),
+  plan_name: z.string().nullable(),
   amount: z.string(),
   reference: z.string(),
   status: z.enum(['pending', 'paid', 'failed', 'cancelled']),
@@ -53,6 +54,7 @@ const subscriptionPaymentListItemSchema = z.object({
 
 const initiateSubscriptionEsewaSchema = z.object({
   body: z.object({
+    plan_id: z.string().uuid().optional(),
     period_months: z.number().int().positive().max(12),
   }),
 });
@@ -111,7 +113,7 @@ registry.registerPath({
   method: 'post',
   path: '/api/v1/subscription/payments/esewa/initiate',
   tags: ['Subscription', 'Payments'],
-  summary: 'Initiate eSewa payment for subscription renewal',
+  summary: 'Initiate eSewa payment for subscription renewal or plan change',
   description:
     'Owner initiates an eSewa payment for subscription renewal. Amount is computed from plan price × months. ' +
     'Returns signed form fields for eSewa redirect. The signed fields are total_amount, transaction_uuid, product_code. Requires billing.manage permission.',
