@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { CheckCircle, Loader2, ArrowLeft, AlertCircle, Clock } from 'lucide-react'
 import { verifySubscriptionEsewa } from '@/features/subscription/services/subscription.api'
+import { routes } from '@/config/routes'
 
 type VerificationState = 'verifying' | 'verified' | 'pending' | 'failed'
 
@@ -84,7 +85,7 @@ function EsewaSuccessContent() {
           <div className="flex flex-col sm:flex-row gap-3">
             {isPending && <Button variant="outline" onClick={() => setAttempt((value) => value + 1)}>Check again</Button>}
             {!isVerified && !isPending && <Button variant="outline" onClick={() => setAttempt((value) => value + 1)} disabled={isVerifying}>Retry verification</Button>}
-            <Button onClick={() => router.push('/dashboard/owner/subscription')}>
+            <Button onClick={() => router.push(routes.ownerSubscription)}>
               <ArrowLeft className="h-4 w-4 mr-2" />
               Subscription
             </Button>
