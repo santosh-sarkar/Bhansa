@@ -101,7 +101,7 @@ export function SuperAdminNotificationDropdown() {
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => window.location.href = routes.superAdmin + '/notifications'} className="text-center text-primary cursor-pointer">
+        <DropdownMenuItem onClick={() => window.location.href = routes.superAdmin + '/notifications'} className="text-center text-primary cursor-pointer">
           View all notifications
         </DropdownMenuItem>
       </DropdownMenuContent>

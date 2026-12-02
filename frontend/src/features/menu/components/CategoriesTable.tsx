@@ -21,6 +21,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Plus, Edit, Trash2, MoreHorizontal, Loader2, ChevronUp, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useDeferredMenuAction } from '@/lib/use-deferred-menu-action'
 import type { Category } from '@/features/menu/services/menu.api'
 
 interface CategoriesTableProps {
@@ -42,6 +43,8 @@ export function CategoriesTable({
   onDelete,
   onCreate,
 }: CategoriesTableProps) {
+  const { defer, handleOpenChangeComplete } = useDeferredMenuAction()
+
   if (isLoading) {
     return (
       <Table>
@@ -107,26 +110,26 @@ export function CategoriesTable({
               </TableCell>
               <TableCell className="text-right">
                 {canManage && (
-                  <DropdownMenu>
+                  <DropdownMenu onOpenChangeComplete={handleOpenChangeComplete}>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Open actions menu" />}>
                       <MoreHorizontal className="h-4 w-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => onEdit(category)}>
+                      <DropdownMenuItem onClick={() => defer(() => onEdit(category))}>
                         <Edit className="h-4 w-4 mr-2" />
                         Edit
                       </DropdownMenuItem>
                       {onReorder && (
                         <>
                           <DropdownMenuItem 
-                            onSelect={() => onReorder(category.id, 'up')} 
+                            onClick={() => onReorder(category.id, 'up')} 
                             disabled={index === 0}
                           >
                             <ChevronUp className="h-4 w-4 mr-2" />
                             Move Up
                           </DropdownMenuItem>
                           <DropdownMenuItem 
-                            onSelect={() => onReorder(category.id, 'down')} 
+                            onClick={() => onReorder(category.id, 'down')} 
                             disabled={index === categories.length - 1}
                           >
                             <ChevronDown className="h-4 w-4 mr-2" />
@@ -137,7 +140,7 @@ export function CategoriesTable({
                       )}
                       <DropdownMenuItem
                         className="text-destructive focus:text-destructive"
-                        onSelect={() => {
+                        onClick={() => {
                           if (confirm(`Delete category "${category.name}"?`)) {
                             onDelete(category.id)
                           }

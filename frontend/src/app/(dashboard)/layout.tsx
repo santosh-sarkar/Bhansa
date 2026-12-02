@@ -360,11 +360,11 @@ function RoleLayout({ user, hasPermission, hasRole, logout, getCurrentOutletId, 
                   </DropdownMenuLabel>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator className={cn(isKds ? 'border-kds-border' : '')} />
-                <DropdownMenuItem onSelect={() => router.push(userMenu.settingsHref)} className={cn('flex items-center gap-2 cursor-pointer', dropdownText)}>
+                <DropdownMenuItem onClick={() => router.push(userMenu.settingsHref)} className={cn('flex items-center gap-2 cursor-pointer', dropdownText)}>
                   <UserIcon className="h-4 w-4" aria-hidden="true" />
                   Profile
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => router.push(userMenu.settingsHref)} className={cn('flex items-center gap-2 cursor-pointer', dropdownText)}>
+                <DropdownMenuItem onClick={() => router.push(userMenu.settingsHref)} className={cn('flex items-center gap-2 cursor-pointer', dropdownText)}>
                   <Settings className="h-4 w-4" aria-hidden="true" />
                   Settings
                 </DropdownMenuItem>

@@ -20,6 +20,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Plus, Edit, Trash2, MoreHorizontal, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useDeferredMenuAction } from '@/lib/use-deferred-menu-action'
 import type { MenuItemOption, MenuItem } from '@/features/menu/services/menu.api'
 
 interface OptionsTableProps {
@@ -41,6 +42,8 @@ export function OptionsTable({
   onDelete,
   onCreate,
 }: OptionsTableProps) {
+  const { defer, handleOpenChangeComplete } = useDeferredMenuAction()
+
   if (isLoading) {
     return (
       <Table>
@@ -120,19 +123,19 @@ export function OptionsTable({
                 </TableCell>
                 <TableCell className="text-right">
                   {canManage && (
-                    <DropdownMenu>
+                    <DropdownMenu onOpenChangeComplete={handleOpenChangeComplete}>
                       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Open actions menu" />}>
                         <MoreHorizontal className="h-4 w-4" />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => onEdit(opt, menuItem.id)}>
+                        <DropdownMenuItem onClick={() => defer(() => onEdit(opt, menuItem.id))}>
                           <Edit className="h-4 w-4 mr-2" />
                           Edit
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
-                          onSelect={() => {
+                          onClick={() => {
                             if (confirm(`Delete option "${opt.name}"?`)) {
                               onDelete(opt.id)
                             }

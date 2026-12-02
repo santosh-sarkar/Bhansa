@@ -180,7 +180,7 @@ export function NotificationDropdown() {
                   'flex flex-col items-start gap-1 p-3',
                   !notification.read_at && 'bg-accent/50'
                 )}
-                onSelect={() => handleMarkRead(notification.id)}
+                onClick={() => handleMarkRead(notification.id)}
                 disabled={markReadMutation.isPending}
               >
                 <div className="flex items-start gap-2 w-full">
@@ -210,7 +210,7 @@ export function NotificationDropdown() {
         )}
 
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => window.location.href = notificationsRoute} className="text-center text-primary cursor-pointer">
+        <DropdownMenuItem onClick={() => window.location.href = notificationsRoute} className="text-center text-primary cursor-pointer">
           View all notifications
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -216,7 +216,7 @@ export default function NotificationsPage() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {!notification.read_at && (
-                              <DropdownMenuItem onSelect={() => markReadMutation.mutate(notification.id)} disabled={markReadMutation.isPending}>
+                              <DropdownMenuItem onClick={() => markReadMutation.mutate(notification.id)} disabled={markReadMutation.isPending}>
                                 <Check className="h-4 w-4 mr-2" />
                                 Mark as read
                               </DropdownMenuItem>

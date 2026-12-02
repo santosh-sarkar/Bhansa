@@ -47,6 +47,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Plus, User, Loader2, MoreHorizontal, Trash2, Edit, AlertTriangle, Building2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useDeferredMenuAction } from '@/lib/use-deferred-menu-action'
 import { routes } from '@/config/routes'
 import { StaffAssignmentsDialog } from '@/features/staff/components/staff-assignments-dialog'
 import { useAuthStore } from '@/store/authStore'
@@ -93,6 +94,8 @@ function StaffTable({
   onAssignments,
   staffRoute,
 }: { staff: StaffMember[]; isLoading: boolean; onAssignments: (member: StaffMember) => void; staffRoute: string }) {
+  const { defer, handleOpenChangeComplete } = useDeferredMenuAction()
+
   if (isLoading) {
     return (
       <Table>
@@ -182,23 +185,23 @@ function StaffTable({
               </Badge>
             </TableCell>
             <TableCell className="text-right">
-              <DropdownMenu>
+              <DropdownMenu onOpenChangeComplete={handleOpenChangeComplete}>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Open actions menu" />}>
                   <MoreHorizontal className="h-4 w-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => window.location.href = `${staffRoute}/${member.id}`}>
+                  <DropdownMenuItem onClick={() => window.location.href = `${staffRoute}/${member.id}`}>
                     <Edit className="h-4 w-4 mr-2" />
                     View Details
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => onAssignments(member)}>
+                  <DropdownMenuItem onClick={() => defer(() => onAssignments(member))}>
                     <Building2 className="h-4 w-4 mr-2" />
                     Assignments
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
-                    onSelect={() => {
+                    onClick={() => {
                       if (confirm(`Deactivate ${member.fullName}? This will revoke all their sessions.`)) {
                         window.dispatchEvent(new CustomEvent('deactivate-staff', { detail: member.id }))
                       }

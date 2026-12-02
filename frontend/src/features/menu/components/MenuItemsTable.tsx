@@ -20,6 +20,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Plus, Edit, Trash2, MoreHorizontal, Loader2, GripVertical, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useDeferredMenuAction } from '@/lib/use-deferred-menu-action'
 import type { MenuItem } from '@/features/menu/services/menu.api'
 
 interface MenuItemsTableProps {
@@ -43,6 +44,8 @@ export function MenuItemsTable({
   onManageOverrides,
   onCreate,
 }: MenuItemsTableProps) {
+  const { defer, handleOpenChangeComplete } = useDeferredMenuAction()
+
   if (isLoading) {
     return (
       <Table>
@@ -118,27 +121,27 @@ export function MenuItemsTable({
               </TableCell>
               <TableCell className="text-right">
                 {canManage && (
-                  <DropdownMenu>
+                  <DropdownMenu onOpenChangeComplete={handleOpenChangeComplete}>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Open actions menu" />}>
                       <MoreHorizontal className="h-4 w-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => onEdit(item)}>
+                      <DropdownMenuItem onClick={() => defer(() => onEdit(item))}>
                         <Edit className="h-4 w-4 mr-2" />
                         Edit
                       </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => onManageOptions(item)}>
+                      <DropdownMenuItem onClick={() => defer(() => onManageOptions(item))}>
                         <GripVertical className="h-4 w-4 mr-2" />
                         Manage Options
                       </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => onManageOverrides(item)}>
+                      <DropdownMenuItem onClick={() => defer(() => onManageOverrides(item))}>
                         <ChevronDown className="h-4 w-4 mr-2" />
                         Outlet Overrides
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
                         className="text-destructive focus:text-destructive"
-                        onSelect={() => {
+                        onClick={() => {
                           if (confirm(`Delete "${item.name}"?`)) {
                             onDelete(item.id)
                           }

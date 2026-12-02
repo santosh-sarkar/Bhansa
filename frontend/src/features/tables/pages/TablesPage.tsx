@@ -46,6 +46,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Plus, QrCode, Printer, Edit, Trash2, MoreHorizontal, Download, Loader2, Eye, Copy } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useDeferredMenuAction } from '@/lib/use-deferred-menu-action'
 import { useAuthStore } from '@/store/authStore'
 import {
   fetchTables,
@@ -85,6 +86,7 @@ type UpdateTableForm = z.infer<typeof updateTableSchema>
 
 function TablesTable({ tables, isLoading }: { tables: TableType[]; isLoading: boolean }) {
   const queryClient = useQueryClient()
+  const { defer, handleOpenChangeComplete } = useDeferredMenuAction()
 
   const deactivateMutation = useMutation({
     mutationFn: (id: string) => deactivateTable(queryClient.getQueryData(['outletId']) as string, id),
@@ -165,36 +167,36 @@ function TablesTable({ tables, isLoading }: { tables: TableType[]; isLoading: bo
               </Badge>
             </TableCell>
             <TableCell className="text-right">
-              <DropdownMenu>
+              <DropdownMenu onOpenChangeComplete={handleOpenChangeComplete}>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Open actions menu" />}>
                   <MoreHorizontal className="h-4 w-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => window.dispatchEvent(new CustomEvent('view-qr', { detail: table.id }))}>
+                  <DropdownMenuItem onClick={() => defer(() => window.dispatchEvent(new CustomEvent('view-qr', { detail: table.id })))}>
                     <Eye className="h-4 w-4 mr-2" />
                     View QR Code
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => window.dispatchEvent(new CustomEvent('print-qr', { detail: table.id }))}>
+                  <DropdownMenuItem onClick={() => window.dispatchEvent(new CustomEvent('print-qr', { detail: table.id }))}>
                     <Printer className="h-4 w-4 mr-2" />
                     Print QR Code
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => window.dispatchEvent(new CustomEvent('download-qr', { detail: table.id }))}>
+                  <DropdownMenuItem onClick={() => window.dispatchEvent(new CustomEvent('download-qr', { detail: table.id }))}>
                     <Download className="h-4 w-4 mr-2" />
                     Download QR Image
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => window.dispatchEvent(new CustomEvent('edit-table', { detail: table }))}>
+                  <DropdownMenuItem onClick={() => defer(() => window.dispatchEvent(new CustomEvent('edit-table', { detail: table })))}>
                     <Edit className="h-4 w-4 mr-2" />
                     Edit
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => window.dispatchEvent(new CustomEvent('regenerate-qr', { detail: table.id }))}>
+                  <DropdownMenuItem onClick={() => window.dispatchEvent(new CustomEvent('regenerate-qr', { detail: table.id }))}>
                     <QrCode className="h-4 w-4 mr-2" />
                     Regenerate QR
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
-                    onSelect={() => {
+                    onClick={() => {
                       if (confirm(`Deactivate table "${table.label}"?`)) {
                         deactivateMutation.mutate(table.id)
                       }

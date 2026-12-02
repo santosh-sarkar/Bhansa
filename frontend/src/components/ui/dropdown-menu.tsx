@@ -72,12 +72,14 @@ function DropdownMenuLabel({
   )
 }
 
+// Base UI menu items fire `onClick`, not Radix's `onSelect`. Omitting
+// `onSelect` here makes that mistake a type error instead of a dead handler.
 function DropdownMenuItem({
   className,
   inset,
   variant = "default",
   ...props
-}: MenuPrimitive.Item.Props & {
+}: Omit<MenuPrimitive.Item.Props, "onSelect"> & {
   inset?: boolean
   variant?: "default" | "destructive"
 }) {
