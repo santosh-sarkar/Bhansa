@@ -61,6 +61,18 @@ export interface PlatformStats {
   monthly_revenue: MonthlyRevenue[];
 }
 
+const successfulSubscriptionPaymentStatuses = ['paid', 'approved'] as const;
+
+function getRevenueRecognitionDate(payment: {
+  status: string;
+  paid_at: Date | null;
+  reviewed_at: Date | null;
+  created_at: Date;
+}): Date {
+  if (payment.status === 'paid') return payment.paid_at ?? payment.created_at;
+  return payment.reviewed_at ?? payment.created_at;
+}
+
 /**
  * Gets platform-wide statistics for Super Admin dashboard.
  */
@@ -158,16 +170,21 @@ export async function getPlatformStats(): Promise<PlatformStats> {
     prisma.customPlanLead.count({ where: { handled: false } }),
   ]);
 
-  // Revenue from successful subscription payments
+  // Revenue from successful subscription payments. eSewa uses `paid`; manual
+  // payments approved by Super Admin use `approved`.
   const [revenueTotal, revenueThisMonth, revenuePending, revenueByPlan, revenueAllTime] = await Promise.all([
     prisma.subscriptionPayment.aggregate({
-      where: { status: 'completed' },
+      where: { status: { in: [...successfulSubscriptionPaymentStatuses] } },
       _sum: { amount: true },
     }),
     prisma.subscriptionPayment.aggregate({
       where: {
-        status: 'completed',
-        created_at: { gte: startOfMonth },
+        OR: [
+          { status: 'paid', paid_at: { gte: startOfMonth, lte: now } },
+          { status: 'paid', paid_at: null, created_at: { gte: startOfMonth, lte: now } },
+          { status: 'approved', reviewed_at: { gte: startOfMonth, lte: now } },
+          { status: 'approved', reviewed_at: null, created_at: { gte: startOfMonth, lte: now } },
+        ],
       },
       _sum: { amount: true },
     }),
@@ -176,28 +193,37 @@ export async function getPlatformStats(): Promise<PlatformStats> {
       _sum: { amount: true },
     }),
     prisma.subscriptionPayment.groupBy({
-      by: ['subscription_id'],
+      by: ['plan_id', 'subscription_id'],
       _sum: { amount: true },
-      where: { status: 'completed' },
+      where: { status: { in: [...successfulSubscriptionPaymentStatuses] } },
     }),
     prisma.subscriptionPayment.findMany({
-      where: { status: 'completed' },
-      select: { amount: true, created_at: true },
+      where: { status: { in: [...successfulSubscriptionPaymentStatuses] } },
+      select: { amount: true, status: true, paid_at: true, reviewed_at: true, created_at: true },
       orderBy: { created_at: 'asc' },
     }),
   ]);
 
-  // Get plan info for revenue by plan
-  const subIds = revenueByPlan.map((r) => r.subscription_id);
-  const subscriptions = await prisma.subscription.findMany({
-    where: { id: { in: subIds } },
-    select: { id: true, plan: { select: { code: true, name: true } } },
-  });
-  const subMap = new Map(subscriptions.map((s) => [s.id, s.plan]));
+  // Prefer the plan recorded on each payment. Older payments have no plan_id,
+  // so fall back to the subscription's current plan for those rows.
+  const paymentPlanIds = [...new Set(revenueByPlan.flatMap((r) => r.plan_id ? [r.plan_id] : []))];
+  const legacySubscriptionIds = [...new Set(revenueByPlan.flatMap((r) => r.plan_id ? [] : [r.subscription_id]))];
+  const [paymentPlans, legacySubscriptions] = await Promise.all([
+    prisma.plan.findMany({
+      where: { id: { in: paymentPlanIds } },
+      select: { id: true, code: true, name: true },
+    }),
+    prisma.subscription.findMany({
+      where: { id: { in: legacySubscriptionIds } },
+      select: { id: true, plan: { select: { code: true, name: true } } },
+    }),
+  ]);
+  const paymentPlanMap = new Map(paymentPlans.map((plan) => [plan.id, plan]));
+  const legacyPlanMap = new Map(legacySubscriptions.map((subscription) => [subscription.id, subscription.plan]));
   const revenuePlanMap = new Map<string, { plan_code: string; plan_name: string; amount: number }>();
 
   for (const r of revenueByPlan) {
-    const plan = subMap.get(r.subscription_id);
+    const plan = (r.plan_id ? paymentPlanMap.get(r.plan_id) : undefined) ?? legacyPlanMap.get(r.subscription_id);
     if (plan) {
       const key = plan.code;
       const existing = revenuePlanMap.get(key);
@@ -216,7 +242,7 @@ export async function getPlatformStats(): Promise<PlatformStats> {
 
   const revenueByPlanArray = Array.from(revenuePlanMap.values());
 
-  // Monthly revenue: last 12 months of completed payments
+  // Monthly revenue: last 12 months by successful payment/approval date.
   const monthlyRevenue = new Map<string, number>();
   const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   const now2 = new Date();
@@ -225,7 +251,7 @@ export async function getPlatformStats(): Promise<PlatformStats> {
     monthlyRevenue.set(monthKey(d), 0);
   }
   for (const p of revenueAllTime) {
-    const key = monthKey(new Date(p.created_at));
+    const key = monthKey(getRevenueRecognitionDate(p));
     if (monthlyRevenue.has(key)) {
       monthlyRevenue.set(key, (monthlyRevenue.get(key) ?? 0) + Number(p.amount));
     }
