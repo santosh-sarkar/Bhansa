@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type SessionStatus } from '@prisma/client';
 
 import { AppError } from '@/errors/AppError';
 import { prisma } from '@/lib/prisma';
@@ -7,7 +7,7 @@ import { getAccessibleOutletIds, type StaffActor, getActorRoleCode } from '@/ser
 function formatDecimal(d: Prisma.Decimal): string {
   return d.toFixed(2);
 }
-import { getEffectiveMenuForOutlet } from '@/services/menu/menu.service';
+import { getEffectiveMenuForOutlet, type EffectiveMenu } from '@/services/menu/menu.service';
 import {
   transitionOrderStatus,
   transitionOrderItemStatus,
@@ -16,6 +16,8 @@ import {
 } from '@/services/order/transitions';
 import { getIO } from '@/lib/socket';
 import { emitToOutletWaiters, emitToOutletKitchen, emitToOutletManagers } from '@/lib/socket';
+
+type EffectiveMenuItem = EffectiveMenu['categories'][number]['items'][number];
 
 export interface OrderListItem {
   id: string;
@@ -63,9 +65,39 @@ export interface OrderDetail extends OrderListItem {
   }>;
 }
 
-async function getActorWithRole(actor: StaffActor) {
-  const role = await getActorRoleCode(actor.id, actor.outletId ?? '');
-  return { ...actor, role, outletId: actor.outletId };
+/**
+ * Resolves the outlet(s) to query for the caller. A caller-supplied
+ * `outlet_id` is authorized against their assignments before use; otherwise
+ * the caller's current outlet is used.
+ */
+async function resolveTargetOutletIds(
+  actor: StaffActor,
+  requestedOutletId?: string,
+): Promise<string[]> {
+  if (!requestedOutletId) {
+    return [actor.outletId].filter(Boolean) as string[];
+  }
+
+  const { organizationWide, outletIds } = await getAccessibleOutletIds(actor);
+
+  if (!organizationWide && !outletIds.includes(requestedOutletId)) {
+    throw new AppError('FORBIDDEN', 'Outlet access denied', 403);
+  }
+
+  const outlet = await prisma.outlet.findFirst({
+    where: {
+      id: requestedOutletId,
+      organization_id: actor.organization_id ?? '',
+      deleted_at: null,
+    },
+    select: { id: true },
+  });
+
+  if (!outlet) {
+    throw new AppError('NOT_FOUND', 'Outlet not found', 404);
+  }
+
+  return [requestedOutletId];
 }
 
 export async function listOrders(
@@ -73,6 +105,7 @@ export async function listOrders(
   filters: {
     page: number;
     limit: number;
+    outlet_id?: string;
     status?: string;
     table_id?: string;
     date_from?: Date;
@@ -84,14 +117,14 @@ export async function listOrders(
     throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
   }
 
-  const { organizationWide, outletIds } = await getAccessibleOutletIds(actor);
+  const targetOutletIds = await resolveTargetOutletIds(actor, filters.outlet_id);
 
   const where: Prisma.OrderWhereInput = {
-    outlet_id: { in: [actor.outletId].filter(Boolean) as string[] },
+    outlet_id: { in: targetOutletIds },
   };
 
   if (filters.status) {
-    where.status = filters.status as any;
+    where.status = filters.status as OrderStatus;
   }
   if (filters.table_id) {
     where.table_id = filters.table_id;
@@ -111,6 +144,7 @@ export async function listOrders(
       include: {
         table: { select: { id: true, label: true } },
         session: { select: { id: true } },
+        _count: { select: { items: true } },
       },
       orderBy: { created_at: 'desc' },
       skip: (filters.page - 1) * filters.limit,
@@ -134,7 +168,7 @@ export async function listOrders(
       total: o.total.toString(),
       created_at: o.created_at,
       confirmed_at: o.confirmed_at,
-      items_count: (o as any).items_count ?? 0,
+      items_count: o._count.items,
     })),
     total,
     page: filters.page,
@@ -249,7 +283,7 @@ export async function updateOrderStatus(
   const role = await getActorRoleCode(actor.id, actor.outletId ?? null);
   return transitionOrderStatus(
     orderId,
-    newStatus as any,
+    newStatus as OrderStatus,
     {
       userId: actor.id,
       role,
@@ -281,7 +315,7 @@ export async function cancelOrder(actor: StaffActor, orderId: string, reason: st
 
 export async function updateOrderItemStatus(actor: StaffActor, itemId: string, newStatus: string) {
   const role = await getActorRoleCode(actor.id, actor.outletId ?? null);
-  return transitionOrderItemStatus(itemId, newStatus as any, {
+  return transitionOrderItemStatus(itemId, newStatus as OrderItemStatus, {
     userId: actor.id,
     role,
     outletId: actor.outletId ?? null,
@@ -293,12 +327,11 @@ export async function getKitchenBoard(actor: StaffActor, outletId?: string) {
     throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
   }
 
-  const outletIds = [actor.outletId].filter(Boolean) as string[];
-  const targetOutletIds = outletId ? [outletId] : outletIds;
+  const targetOutletIds = await resolveTargetOutletIds(actor, outletId);
 
   const orders = await prisma.order.findMany({
     where: {
-      outlet_id: { in: outletIds },
+      outlet_id: { in: targetOutletIds },
       status: { in: ['placed', 'preparing', 'ready'] },
     },
     include: {
@@ -358,14 +391,14 @@ export async function listSessions(
     throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
   }
 
-  const targetOutletIds = [actor.outletId].filter(Boolean) as string[];
+  const targetOutletIds = await resolveTargetOutletIds(actor, filters.outlet_id);
 
-  const where: any = {
-    outlet_id: { in: [actor.outletId].filter(Boolean) as string[] },
+  const where: Prisma.TableSessionWhereInput = {
+    outlet_id: { in: targetOutletIds },
   };
 
   if (filters.status) {
-    where.status = filters.status;
+    where.status = filters.status as SessionStatus;
   } else {
     where.status = { not: 'closed' };
   }
@@ -536,7 +569,7 @@ interface StaffOrderResult {
       unit_price: string;
       line_total: string;
       status: string;
-      options: any;
+      options: Prisma.JsonValue;
       notes: string | null;
     }>;
   };
@@ -596,13 +629,13 @@ export async function createStaffOrder(
     unit_price: Prisma.Decimal;
     line_total: Prisma.Decimal;
     status: OrderItemStatus;
-    options: any;
+    options: Prisma.InputJsonValue;
     notes: string | null;
   }> = [];
 
   for (const itemInput of input.items) {
     // Find menu item in effective menu
-    let menuItem: any = null;
+    let menuItem: EffectiveMenuItem | null = null;
     for (const category of effectiveMenu.categories) {
       const found = category.items.find((i) => i.id === itemInput.menuItemId);
       if (found) {
@@ -625,7 +658,7 @@ export async function createStaffOrder(
 
     // Validate options if provided
     let optionsTotal = new Prisma.Decimal(0);
-    const validatedOptions: any[] = [];
+    const validatedOptions: Prisma.InputJsonObject[] = [];
 
     if (itemInput.options && itemInput.options.length > 0) {
       // Fetch options for this menu item from database
@@ -659,7 +692,7 @@ export async function createStaffOrder(
         validatedOptions.push({
           option_id: option.id,
           name: option.name,
-          price_delta: option.price_delta,
+          price_delta: option.price_delta.toString(),
           quantity: optionInput.quantity,
         });
       }
@@ -676,7 +709,7 @@ export async function createStaffOrder(
       quantity: itemInput.quantity,
       unit_price: unitPrice,
       line_total: lineTotal,
-      status: 'placed' as OrderItemStatus,
+      status: 'placed',
       options: validatedOptions,
       notes: itemInput.notes ?? null,
     });
@@ -768,7 +801,7 @@ export async function createStaffOrder(
               quantity: item.quantity,
               unit_price: item.unit_price,
               line_total: item.line_total,
-              status: 'placed' as OrderItemStatus,
+              status: 'placed',
               options: item.options,
               notes: item.notes,
             })),

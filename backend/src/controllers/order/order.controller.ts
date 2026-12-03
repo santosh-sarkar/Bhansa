@@ -23,6 +23,7 @@ export const listOrdersController: RequestHandler = async (req, res, next) => {
       limit: number;
       status?: string;
       table_id?: string;
+      outlet_id?: string;
       date_from?: string;
       date_to?: string;
       session_id?: string;
@@ -33,6 +34,7 @@ export const listOrdersController: RequestHandler = async (req, res, next) => {
       limit: Math.min(Number(filters.limit) || 20, 100),
       status: filters.status,
       table_id: filters.table_id,
+      outlet_id: filters.outlet_id,
       date_from: filters.date_from ? new Date(filters.date_from) : undefined,
       date_to: filters.date_to ? new Date(filters.date_to) : undefined,
       session_id: filters.session_id,

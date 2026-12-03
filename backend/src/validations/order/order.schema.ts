@@ -16,6 +16,7 @@ export const listOrdersSchema = z.object({
       ])
       .optional(),
     table_id: z.string().uuid().optional(),
+    outlet_id: z.string().uuid().optional(),
     date_from: z.string().datetime().optional(),
     date_to: z.string().datetime().optional(),
     session_id: z.string().uuid().optional(),

@@ -34,7 +34,7 @@ const orderRouter = Router();
 
 orderRouter.use(authMiddleware);
 
-orderRouter.get('/', requireOrgPermission('order.create'), validate({ query: listOrdersSchema.shape.query }), listOrdersController);
+orderRouter.get('/', requireOrgPermission('order.update_status'), validate({ query: listOrdersSchema.shape.query }), listOrdersController);
 
 orderRouter.post('/', requireOrgPermission('order.create'), validate({ body: createStaffOrderSchema.shape.body }), createStaffOrderController);
 
@@ -50,7 +50,7 @@ orderRouter.patch('/items/:id/status', requireOrgPermission('order.update_status
 
 orderRouter.delete('/:id', requireOrgPermission('order.cancel'), validate({ params: orderIdSchema.shape.params, body: cancelOrderSchema.shape.body }), cancelOrderController);
 
-orderRouter.get('/kitchen/board', requireOrgPermission('order.create'), validate({ query: kitchenBoardSchema.shape.query }), getKitchenBoardController);
+orderRouter.get('/kitchen/board', requireOrgPermission('order.update_status'), validate({ query: kitchenBoardSchema.shape.query }), getKitchenBoardController);
 
 orderRouter.post('/sessions/:id/request-bill', validate({ params: sessionIdSchema.shape.params }), requestBillController);
 
