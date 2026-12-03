@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import Link from 'next/link'
-import { Clock, CheckCircle, Loader2, MoreHorizontal } from 'lucide-react'
+import { Clock, CheckCircle, Loader2, MoreHorizontal, ChefHat } from 'lucide-react'
 
 import { formatDate } from '@/lib/utils'
 import { useAuthStore } from '@/store/authStore'
@@ -81,7 +82,7 @@ export default function KitchenDashboard() {
   const [autoRefresh, setAutoRefresh] = useState(true)
   const now = useNow(30_000)
 
-  const { data: ordersData, isLoading: ordersLoading, refetch: refetchOrders } = useQuery({
+  const { data: ordersData, isLoading: ordersLoading, isFetching: ordersFetching, refetch: refetchOrders } = useQuery({
     queryKey: ['kitchen', 'orders', outletId],
     queryFn: fetchKitchenOrders,
     enabled: !!outletId,
@@ -128,7 +129,9 @@ export default function KitchenDashboard() {
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-sm text-kds-muted">Pending</p>
-              <p className="text-3xl font-bold text-blue-400">{pendingOrders.length}</p>
+              <p className="text-3xl font-bold text-blue-400">
+                {ordersLoading ? <span className="inline-block h-8 w-10 animate-pulse rounded bg-kds-border align-middle" /> : pendingOrders.length}
+              </p>
             </div>
             <Clock className="h-12 w-12 text-blue-500/50" />
           </CardContent>
@@ -137,16 +140,20 @@ export default function KitchenDashboard() {
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-sm text-kds-muted">Preparing</p>
-              <p className="text-3xl font-bold text-yellow-400">{preparingOrders.length}</p>
+              <p className="text-3xl font-bold text-yellow-400">
+                {ordersLoading ? <span className="inline-block h-8 w-10 animate-pulse rounded bg-kds-border align-middle" /> : preparingOrders.length}
+              </p>
             </div>
-            <Loader2 className="h-12 w-12 text-yellow-500/50 animate-spin" />
+            <ChefHat className="h-12 w-12 text-yellow-500/50" />
           </CardContent>
         </Card>
         <Card className="bg-kds-surface border-kds-border">
           <CardContent className="flex items-center justify-between p-4">
             <div>
               <p className="text-sm text-kds-muted">Ready</p>
-              <p className="text-3xl font-bold text-green-400">{readyOrders.length}</p>
+              <p className="text-3xl font-bold text-green-400">
+                {ordersLoading ? <span className="inline-block h-8 w-10 animate-pulse rounded bg-kds-border align-middle" /> : readyOrders.length}
+              </p>
             </div>
             <CheckCircle className="h-12 w-12 text-green-500/50" />
           </CardContent>
@@ -167,18 +174,18 @@ export default function KitchenDashboard() {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setAutoRefresh(!autoRefresh)}
-            className={autoRefresh ? 'bg-green-900/50 text-green-400 border-green-800' : ''}
-          >
-            <Loader2 className={`h-4 w-4 ${autoRefresh ? 'animate-spin' : ''}`} />
-            {autoRefresh ? 'Auto Refresh' : 'Paused'}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => refetchOrders()} disabled={ordersLoading}>
-            <Loader2 className="h-4 w-4" />
-            Refresh
+          <label className="flex items-center gap-2 text-sm text-kds-muted select-none">
+            <span className={autoRefresh ? 'text-green-400' : ''}>Auto Refresh</span>
+            <Switch
+              checked={autoRefresh}
+              onCheckedChange={setAutoRefresh}
+              aria-label="Toggle auto refresh"
+              className={autoRefresh ? 'data-checked:bg-green-500' : ''}
+            />
+          </label>
+          <Button variant="outline" size="sm" onClick={() => void refetchOrders()} disabled={ordersFetching}>
+            <Loader2 className={`h-4 w-4 ${ordersFetching ? 'animate-spin' : ''}`} />
+            {ordersFetching ? 'Refreshing…' : 'Refresh'}
           </Button>
         </div>
       </div>
@@ -219,14 +226,14 @@ export default function KitchenDashboard() {
         <Card className="bg-kds-surface border-kds-border h-full flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between border-b border-kds-border">
             <CardTitle className="flex items-center gap-2 text-yellow-400">
-              <Loader2 className="h-5 w-5 animate-spin" />
+              <ChefHat className="h-5 w-5" />
               Preparing ({preparingOrders.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="flex-1 overflow-y-auto">
             {preparingOrders.length === 0 ? (
               <div className="text-center py-12 text-kds-muted">
-                <Loader2 className="h-12 w-12 mx-auto mb-4 opacity-30 animate-spin" />
+                <ChefHat className="h-12 w-12 mx-auto mb-4 opacity-30" />
                 <p>Nothing preparing</p>
               </div>
             ) : (
