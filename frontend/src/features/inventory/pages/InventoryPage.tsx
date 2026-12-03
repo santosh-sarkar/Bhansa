@@ -1670,14 +1670,35 @@ export default function InventoryPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="ingredients" className="space-y-4 flex flex-col">
-        <TabsList className="grid w-full grid-cols-7">
-          <TabsTrigger value="ingredients">Ingredients</TabsTrigger>
-          <TabsTrigger value="recipes">Recipes</TabsTrigger>
-          <TabsTrigger value="stock">Stock</TabsTrigger>
-          <TabsTrigger value="restock">Restock</TabsTrigger>
-          <TabsTrigger value="adjust">Adjust</TabsTrigger>
-          <TabsTrigger value="wastage">Wastage</TabsTrigger>
-          <TabsTrigger value="movements">Movements</TabsTrigger>
+        <TabsList className="!flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1">
+          <TabsTrigger value="ingredients" className="!flex-none h-9 gap-2 px-4 text-sm">
+            <Utensils className="h-4 w-4 shrink-0" />
+            Ingredients
+          </TabsTrigger>
+          <TabsTrigger value="recipes" className="!flex-none h-9 gap-2 px-4 text-sm">
+            <ClipboardList className="h-4 w-4 shrink-0" />
+            Recipes
+          </TabsTrigger>
+          <TabsTrigger value="stock" className="!flex-none h-9 gap-2 px-4 text-sm">
+            <Package className="h-4 w-4 shrink-0" />
+            Stock
+          </TabsTrigger>
+          <TabsTrigger value="restock" className="!flex-none h-9 gap-2 px-4 text-sm">
+            <Truck className="h-4 w-4 shrink-0" />
+            Restock
+          </TabsTrigger>
+          <TabsTrigger value="adjust" className="!flex-none h-9 gap-2 px-4 text-sm">
+            <Zap className="h-4 w-4 shrink-0" />
+            Adjust
+          </TabsTrigger>
+          <TabsTrigger value="wastage" className="!flex-none h-9 gap-2 px-4 text-sm">
+            <Trash2 className="h-4 w-4 shrink-0" />
+            Wastage
+          </TabsTrigger>
+          <TabsTrigger value="movements" className="!flex-none h-9 gap-2 px-4 text-sm">
+            <History className="h-4 w-4 shrink-0" />
+            Movements
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="ingredients" keepMounted>

@@ -610,9 +610,15 @@ export default function BillingPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="bills" className="space-y-4 flex flex-col">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="bills">Bills</TabsTrigger>
-          <TabsTrigger value="payments">Payments</TabsTrigger>
+        <TabsList className="!flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1">
+          <TabsTrigger value="bills" className="!flex-none h-9 gap-2 px-4 text-sm">
+            <Receipt className="h-4 w-4 shrink-0" />
+            Bills
+          </TabsTrigger>
+          <TabsTrigger value="payments" className="!flex-none h-9 gap-2 px-4 text-sm">
+            <CreditCard className="h-4 w-4 shrink-0" />
+            Payments
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="bills">

@@ -219,12 +219,12 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
         <div className="border-b border-border bg-background sticky top-14 z-30">
           <div className="container mx-auto px-4">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full gap-0 bg-transparent p-0" role="tablist">
+              <TabsList className="!flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1" role="tablist">
                 {menu.categories.map(category => (
                   <TabsTrigger 
                     key={category.id} 
                     value={category.id} 
-                    className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-3 py-2 text-sm font-medium"
+                    className="!flex-none h-9 gap-1.5 whitespace-nowrap px-3 text-sm font-medium data-active:!bg-primary data-active:!text-primary-foreground"
                   >
                     {category.name}
                   </TabsTrigger>

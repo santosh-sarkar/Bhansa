@@ -58,7 +58,7 @@ import {
   type CreateStaffOrderInput,
 } from '@/features/order/services/order.api'
 import { useOrderSocket } from '@/features/order/hooks/useOrderSocket'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { formatCurrency } from '@/lib/utils'
@@ -205,7 +205,7 @@ function PendingConfirmations({ orders, onConfirm, onReject, onViewDetails }: { 
                 </p>
                 <p className="text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleTimeString()}</p>
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <Button variant="outline" size="sm" onClick={() => onViewDetails(order.id)}>
                   <Eye className="h-4 w-4 mr-1" />
                   View
@@ -261,7 +261,7 @@ function ActiveOrdersList({ orders, onUpdateStatus, onViewDetails }: { orders: O
                 </p>
                 <p className="text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleTimeString()}</p>
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <Button variant="outline" size="sm" onClick={() => onViewDetails(order.id)}>
                   <Eye className="h-4 w-4 mr-1" />
                   View
@@ -413,7 +413,7 @@ function OrderDetailDialog({ order, onClose, onConfirm, onReject, onUpdateStatus
             <Label htmlFor="reject-reason">Rejection Reason</Label>
             <textarea
               id="reject-reason"
-              className="mt-1 w-full min-h-[80px] p-2 border border-border rounded-md"
+              className="mt-1 w-full min-h-20 p-2 border border-border rounded-md"
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="Enter reason for rejection..."
@@ -434,17 +434,16 @@ function PlaceOrderDialog({
   onClose: () => void
   onSubmit: (data: CreateStaffOrderForm) => void
 }) {
+  const outletId = useAuthStore.getState().getCurrentOutletId()
   const [menuItems, setMenuItems] = useState<Array<{
     id: string
     name: string
     price: number
     options: Array<{ id: string; name: string; kind: 'variant' | 'addon'; priceDelta: number }>
   }>>([])
-  const [isLoadingMenu, setIsLoadingMenu] = useState(false)
+  const [isLoadingMenu, setIsLoadingMenu] = useState(Boolean(outletId))
 
-  const outletId = useAuthStore.getState().getCurrentOutletId()
-
-  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<CreateStaffOrderForm>({
+  const { register, handleSubmit, control, setValue, formState: { errors } } = useForm<CreateStaffOrderForm>({
     resolver: zodResolver(createStaffOrderSchema),
     defaultValues: {
       tableId: table?.id ?? '',
@@ -453,12 +452,11 @@ function PlaceOrderDialog({
     },
   })
 
-  const items = watch('items')
+  const items = useWatch({ control, name: 'items' })
 
   useEffect(() => {
     if (!outletId) return
     let isCurrent = true
-    setIsLoadingMenu(true)
     api.get<{ categories: Array<{ items: Array<{ id: string; name: string; price: number; isActive: boolean; options: Array<{ id: string; name: string; kind: 'variant' | 'addon'; priceDelta: number; isActive: boolean }> }> }> }>('/menu/effective')
       .then((result) => {
         if (!isCurrent) return
@@ -849,18 +847,18 @@ function OrdersPageContent() {
 
       {/* Orders Tabs */}
       <Tabs defaultValue="pending" className="flex flex-col ">
-        <TabsList className="!flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1">
-          <TabsTrigger value="pending" className="!flex-none h-9 min-w-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4 sm:text-sm">
+        <TabsList className="flex! w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1">
+          <TabsTrigger value="pending" className="flex-none! h-9 min-w-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4 sm:text-sm">
             <Clock className="h-4 w-4 shrink-0" />
             <span>Pending</span>
             <span className="min-w-5 rounded-full bg-foreground/5 px-1 text-[11px] leading-5 text-muted-foreground sm:text-xs">{pendingOrders.length}</span>
           </TabsTrigger>
-          <TabsTrigger value="active" className="!flex-none h-9 min-w-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4 sm:text-sm">
+          <TabsTrigger value="active" className="flex-none! h-9 min-w-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4 sm:text-sm">
             <Truck className="h-4 w-4 shrink-0" />
             <span>Active</span>
             <span className="min-w-5 rounded-full bg-foreground/5 px-1 text-[11px] leading-5 text-muted-foreground sm:text-xs">{activeOrders.length}</span>
           </TabsTrigger>
-          <TabsTrigger value="completed" className="!flex-none h-9 min-w-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4 sm:text-sm">
+          <TabsTrigger value="completed" className="flex-none! h-9 min-w-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4 sm:text-sm">
             <CheckCircle className="h-4 w-4 shrink-0" />
             <span>Completed</span>
             <span className="min-w-5 rounded-full bg-foreground/5 px-1 text-[11px] leading-5 text-muted-foreground sm:text-xs">{completedOrders.length}</span>
