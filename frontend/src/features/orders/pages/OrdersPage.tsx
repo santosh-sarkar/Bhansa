@@ -37,6 +37,7 @@ import {
   Table as TableIcon,
   RefreshCw,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { api } from '@/lib/apiClient'
 import { useAuthStore } from '@/store/authStore'
@@ -118,6 +119,22 @@ type CreateStaffOrderForm = z.infer<typeof createStaffOrderSchema>
 
 // ===== Helper Components =====
 
+function OrdersEmptyState({ icon: Icon, title, description }: { icon: LucideIcon; title: string; description: string }) {
+  return (
+    <Card className="items-center border border-dashed border-border bg-muted/20 py-8 shadow-none ring-0 sm:py-12">
+      <CardContent className="items-center gap-3 px-6 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-background text-muted-foreground shadow-sm ring-1 ring-border">
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </div>
+        <div className="space-y-1">
+          <h3 className="text-base font-semibold text-foreground">{title}</h3>
+          <p className="mx-auto max-w-sm text-sm leading-relaxed text-muted-foreground">{description}</p>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 function TablesGrid({ tables, selectedTableId, onSelectTable }: { tables: TableType[]; selectedTableId: string | null; onSelectTable: (id: string | null) => void }) {
   if (tables.length === 0) {
     return (
@@ -161,11 +178,11 @@ function TablesGrid({ tables, selectedTableId, onSelectTable }: { tables: TableT
 function PendingConfirmations({ orders, onConfirm, onReject, onViewDetails }: { orders: OrderListItem[]; onConfirm: (id: string) => void; onReject: (id: string) => void; onViewDetails: (id: string) => void }) {
   if (orders.length === 0) {
     return (
-      <div className="text-center py-12">
-        <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-        <h3 className="text-lg font-medium text-foreground mb-2">No pending orders</h3>
-        <p className="text-muted-foreground">Guest orders requiring confirmation will appear here.</p>
-      </div>
+      <OrdersEmptyState
+        icon={Package}
+        title="No pending orders"
+        description="Guest orders awaiting confirmation will appear here."
+      />
     )
   }
 
@@ -217,11 +234,11 @@ function ActiveOrdersList({ orders, onUpdateStatus, onViewDetails }: { orders: O
 
   if (activeOrders.length === 0) {
     return (
-      <div className="text-center py-12">
-        <Truck className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-        <h3 className="text-lg font-medium text-foreground mb-2">No active orders</h3>
-        <p className="text-muted-foreground">Confirmed orders in progress will appear here.</p>
-      </div>
+      <OrdersEmptyState
+        icon={Truck}
+        title="No active orders"
+        description="Confirmed orders in progress will appear here."
+      />
     )
   }
 
@@ -831,19 +848,22 @@ function OrdersPageContent() {
       </Card>
 
       {/* Orders Tabs */}
-      <Tabs defaultValue="pending" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="pending">
-            <Clock className="h-4 w-4 mr-2" />
-            Pending ({pendingOrders.length})
+      <Tabs defaultValue="pending" className="flex flex-col ">
+        <TabsList className="!flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1">
+          <TabsTrigger value="pending" className="!flex-none h-9 min-w-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4 sm:text-sm">
+            <Clock className="h-4 w-4 shrink-0" />
+            <span>Pending</span>
+            <span className="min-w-5 rounded-full bg-foreground/5 px-1 text-[11px] leading-5 text-muted-foreground sm:text-xs">{pendingOrders.length}</span>
           </TabsTrigger>
-          <TabsTrigger value="active">
-            <Truck className="h-4 w-4 mr-2" />
-            Active ({activeOrders.length})
+          <TabsTrigger value="active" className="!flex-none h-9 min-w-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4 sm:text-sm">
+            <Truck className="h-4 w-4 shrink-0" />
+            <span>Active</span>
+            <span className="min-w-5 rounded-full bg-foreground/5 px-1 text-[11px] leading-5 text-muted-foreground sm:text-xs">{activeOrders.length}</span>
           </TabsTrigger>
-          <TabsTrigger value="completed">
-            <CheckCircle className="h-4 w-4 mr-2" />
-            Completed ({completedOrders.length})
+          <TabsTrigger value="completed" className="!flex-none h-9 min-w-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4 sm:text-sm">
+            <CheckCircle className="h-4 w-4 shrink-0" />
+            <span>Completed</span>
+            <span className="min-w-5 rounded-full bg-foreground/5 px-1 text-[11px] leading-5 text-muted-foreground sm:text-xs">{completedOrders.length}</span>
           </TabsTrigger>
         </TabsList>
 
@@ -866,11 +886,11 @@ function OrdersPageContent() {
 
         <TabsContent value="completed">
           {completedOrders.length === 0 ? (
-            <div className="text-center py-12">
-              <CheckCircle className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium text-foreground mb-2">No completed orders</h3>
-              <p className="text-muted-foreground">Completed and cancelled orders will appear here.</p>
-            </div>
+            <OrdersEmptyState
+              icon={CheckCircle}
+              title="No completed orders"
+              description="Completed and cancelled orders will appear here."
+            />
           ) : (
             <div className="space-y-3">
               {completedOrders.map((order) => (
