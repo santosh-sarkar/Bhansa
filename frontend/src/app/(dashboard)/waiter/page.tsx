@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
-import { Grid, Smartphone, Receipt, Users, DollarSign, AlertTriangle, Plus, Circle, CheckCircle } from 'lucide-react'
+import { Grid, Smartphone, Receipt, Users, DollarSign, AlertTriangle, Circle, CheckCircle } from 'lucide-react'
 import { routes } from '@/config/routes'
 import { api } from '@/lib/apiClient'
 import { formatCurrency } from '@/lib/utils'
@@ -164,7 +164,7 @@ export default function WaiterDashboard() {
             <p className="text-muted-foreground">Choose an outlet from the header to view dashboard</p>
           </CardHeader>
           <CardContent>
-            <Link href="/dashboard/select-outlet"><Button className="w-full">Select Outlet</Button></Link>
+            <Link href={routes.selectOutlet}><Button className="w-full">Select Outlet</Button></Link>
           </CardContent>
         </Card>
       </div>
@@ -231,19 +231,16 @@ export default function WaiterDashboard() {
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Tables</CardTitle>
           <Link href={routes.waiterTables}><Button variant="outline" size="sm">
-              <Plus className="h-4 w-4 mr-2" />
-              Manage Tables
+              <Grid className="h-4 w-4 mr-2" />
+              View Tables
             </Button></Link>
         </CardHeader>
         <CardContent>
           {tables.length === 0 ? (
             <div className="text-center py-8">
               <Grid className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <p className="text-muted-foreground">No tables configured</p>
-              <Link href={routes.waiterTables}><Button className="mt-4">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Table
-                </Button></Link>
+              <p className="text-muted-foreground">No tables configured for this outlet.</p>
+              <p className="text-sm text-muted-foreground mt-1">Ask a manager to add tables.</p>
             </div>
           ) : (
             <TableGrid tables={tables} routes={routes} statusColors={statusColors} statusIcons={statusIcons} />
@@ -263,7 +260,7 @@ export default function WaiterDashboard() {
           ) : (
             <div className="space-y-3">
               {activeOrders?.data?.map((order) => (
-                <Link key={order.id} href={`${routes.waiterOrders}/${order.id}`} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition-colors border border-muted">
+                <Link key={order.id} href={`${routes.waiterOrders}?order=${order.id}`} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted transition-colors border border-muted">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
                       <Smartphone className="h-5 w-5 text-primary" />
@@ -294,23 +291,17 @@ export default function WaiterDashboard() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 sm:grid-cols-3">
-            <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
-              <Link href={routes.waiterTables}>
-                <Grid className="h-8 w-8" />
-                <span>Table Map</span>
-              </Link>
+            <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2" render={<Link href={routes.waiterTables} />}>
+              <Grid className="h-8 w-8" />
+              <span>Table Map</span>
             </Button>
-            <Button className="h-24 flex flex-col items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
-              <Link href={routes.waiterOrders}>
-                <Smartphone className="h-8 w-8" />
-                <span>Take Order</span>
-              </Link>
+            <Button className="h-24 flex flex-col items-center justify-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90" render={<Link href={routes.waiterOrders} />}>
+              <Smartphone className="h-8 w-8" />
+              <span>Take Order</span>
             </Button>
-            <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2">
-              <Link href={routes.waiterBilling}>
-                <Receipt className="h-8 w-8" />
-                <span>Billing</span>
-              </Link>
+            <Button variant="outline" className="h-24 flex flex-col items-center justify-center gap-2" render={<Link href={routes.waiterBilling} />}>
+              <Receipt className="h-8 w-8" />
+              <span>Billing</span>
             </Button>
           </div>
         </CardContent>

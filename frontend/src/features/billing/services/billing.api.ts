@@ -1,4 +1,5 @@
 import { api, type ApiResult } from '@/lib/apiClient'
+import { tokenStore } from '@/lib/tokenStore'
 
 // ===== Shared =====
 
@@ -128,9 +129,13 @@ export async function generateBill(sessionId: string, data: GenerateBillInput = 
  */
 export async function fetchBillInvoice(id: string): Promise<string> {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1'
+  const accessToken = tokenStore.accessToken
   const response = await fetch(`${baseUrl}/bills/${id}/invoice`, {
     credentials: 'include',
-    headers: { Accept: 'text/html' },
+    headers: {
+      Accept: 'text/html',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
   })
 
   if (!response.ok) {

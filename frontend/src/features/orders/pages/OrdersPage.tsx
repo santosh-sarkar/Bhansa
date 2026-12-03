@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -37,6 +38,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { api } from '@/lib/apiClient'
 import { useAuthStore } from '@/store/authStore'
 import {
   fetchTables,
@@ -365,13 +367,13 @@ function OrderDetailDialog({ order, onClose, onConfirm, onReject, onUpdateStatus
             Close
           </Button>
           {canConfirm && (
-            <Button onClick={() => onConfirm(order.id)} disabled={canConfirm}>
+            <Button onClick={() => onConfirm(order.id)}>
               <Check className="h-4 w-4 mr-1" />
               Confirm Order
             </Button>
           )}
           {canReject && (
-            <Button variant="destructive" onClick={() => onReject(order.id, rejectReason)} disabled={!rejectReason}>
+            <Button variant="destructive" onClick={() => onReject(order.id, rejectReason)} disabled={!rejectReason.trim()}>
               <X className="h-4 w-4 mr-1" />
               Reject Order
             </Button>
@@ -438,37 +440,42 @@ function PlaceOrderDialog({
 
   useEffect(() => {
     if (!outletId) return
+    let isCurrent = true
     setIsLoadingMenu(true)
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/menu/effective`, {
-      credentials: 'include',
-      headers: { 'X-Outlet-Id': outletId },
-    })
-      .then(res => res.json())
-      .then((data: { success: boolean; data?: { categories: Array<{ items: Array<{ id: string; name: string; price: number; isActive: boolean; options: Array<{ id: string; name: string; kind: 'variant' | 'addon'; priceDelta: number; isActive: boolean }> }> }> } }) => {
-        if (data.success && data.data) {
-          const menuItemsData: Array<{ id: string; name: string; price: number; options: Array<{ id: string; name: string; kind: 'variant' | 'addon'; priceDelta: number }> }> = []
-          data.data.categories.forEach((cat) => {
-            cat.items.forEach((item) => {
-              if (item.isActive) {
-                menuItemsData.push({
-                  id: item.id,
-                  name: item.name,
-                  price: item.price,
-                  options: item.options.filter((o) => o.isActive).map((o) => ({
-                    id: o.id,
-                    name: o.name,
-                    kind: o.kind,
-                    priceDelta: o.priceDelta,
-                  })),
-                })
-              }
-            })
-          })
-          setMenuItems(menuItemsData)
+    api.get<{ categories: Array<{ items: Array<{ id: string; name: string; price: number; isActive: boolean; options: Array<{ id: string; name: string; kind: 'variant' | 'addon'; priceDelta: number; isActive: boolean }> }> }> }>('/menu/effective')
+      .then((result) => {
+        if (!isCurrent) return
+        if (result.error) {
+          console.error(result.error.message)
+          return
         }
+        const menuItemsData: Array<{ id: string; name: string; price: number; options: Array<{ id: string; name: string; kind: 'variant' | 'addon'; priceDelta: number }> }> = []
+        result.data.categories.forEach((cat) => {
+          cat.items.forEach((item) => {
+            if (item.isActive) {
+              menuItemsData.push({
+                id: item.id,
+                name: item.name,
+                price: item.price,
+                options: item.options.filter((o) => o.isActive).map((o) => ({
+                  id: o.id,
+                  name: o.name,
+                  kind: o.kind,
+                  priceDelta: o.priceDelta,
+                })),
+              })
+            }
+          })
+        })
+        setMenuItems(menuItemsData)
       })
       .catch(console.error)
-      .finally(() => setIsLoadingMenu(false))
+      .finally(() => {
+        if (isCurrent) setIsLoadingMenu(false)
+      })
+    return () => {
+      isCurrent = false
+    }
   }, [outletId])
 
   const addItem = (menuItem: typeof menuItems[0]) => {
@@ -504,7 +511,7 @@ function PlaceOrderDialog({
           <DialogTitle>Place Order for Table {table?.label}</DialogTitle>
           <DialogDescription>Select items from the menu</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-4">
+        <form id="place-order-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-4">
           <Input 
             {...register('notes')} 
             placeholder="Order notes (optional)" 
@@ -626,7 +633,7 @@ function PlaceOrderDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form={undefined} disabled={items.length === 0} onClick={() => {}}>
+          <Button type="submit" form="place-order-form" disabled={items.length === 0}>
             <Plus className="h-4 w-4 mr-1" />
             Place Order
           </Button>
@@ -639,13 +646,21 @@ function PlaceOrderDialog({
 // ===== Main Page Component =====
 
 export default function OrdersPage() {
+  return (
+    <Suspense fallback={null}>
+      <OrdersPageContent />
+    </Suspense>
+  )
+}
+
+function OrdersPageContent() {
   const queryClient = useQueryClient()
   const { hasPermission, getCurrentOutletId } = useAuthStore()
   const outletId = getCurrentOutletId()
+  const searchParams = useSearchParams()
 
-  const [selectedTableId, setSelectedTableId] = useState<string | null>(null)
+  const [selectedTableId, setSelectedTableId] = useState<string | null>(() => searchParams.get('table'))
   const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null)
-  const [rejectReason, setRejectReason] = useState('')
   const [showPlaceOrderDialog, setShowPlaceOrderDialog] = useState(false)
   const statusFilter: OrderStatus | 'all' = 'all'
 
@@ -692,7 +707,6 @@ export default function OrdersPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['orders'] })
       setSelectedOrder(null)
-      setRejectReason('')
     },
     onError: (err: Error) => alert(err.message),
   })
@@ -720,13 +734,13 @@ export default function OrdersPage() {
     confirmMutation.mutate(orderId)
   }, [confirmMutation])
 
-  const handleReject = useCallback((orderId: string) => {
-    if (!rejectReason) {
+  const handleReject = useCallback((orderId: string, reason: string) => {
+    if (!reason.trim()) {
       alert('Please enter a rejection reason')
       return
     }
-    rejectMutation.mutate({ orderId, reason: rejectReason })
-  }, [rejectMutation, rejectReason])
+    rejectMutation.mutate({ orderId, reason: reason.trim() })
+  }, [rejectMutation])
 
   const handleUpdateStatus = useCallback((orderId: string, status: OrderStatus) => {
     updateStatusMutation.mutate({ orderId, status })
@@ -740,6 +754,14 @@ export default function OrdersPage() {
       alert('Failed to load order details')
     }
   }, [])
+
+  // Deep link from the floor view: ?order=<id> opens that order's dialog.
+  // ?table=<id> is read once to seed table selection above.
+  useEffect(() => {
+    const orderId = searchParams.get('order')
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (orderId) void handleViewOrder(orderId)
+  }, [searchParams, handleViewOrder])
 
   const handlePlaceOrder = useCallback((data: CreateStaffOrderForm) => {
     placeOrderMutation.mutate(data)
@@ -829,7 +851,7 @@ export default function OrdersPage() {
           <PendingConfirmations
             orders={pendingOrders}
             onConfirm={handleConfirm}
-            onReject={(id) => { setRejectReason(''); handleViewOrder(id); }}
+            onReject={(id) => { void handleViewOrder(id) }}
             onViewDetails={handleViewOrder}
           />
         </TabsContent>
@@ -874,7 +896,7 @@ export default function OrdersPage() {
       </Tabs>
 
       {/* Dialogs */}
-      {hasPermission('order.create') && selectedTable && (
+      {hasPermission('order.create') && showPlaceOrderDialog && selectedTable && (
         <PlaceOrderDialog
           table={selectedTable}
           onClose={() => setShowPlaceOrderDialog(false)}
@@ -886,7 +908,7 @@ export default function OrdersPage() {
         order={selectedOrder}
         onClose={() => setSelectedOrder(null)}
         onConfirm={handleConfirm}
-        onReject={(id) => handleReject(id)}
+        onReject={(id, reason) => handleReject(id, reason)}
         onUpdateStatus={handleUpdateStatus}
       />
     </div>

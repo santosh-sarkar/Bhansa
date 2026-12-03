@@ -1,4 +1,5 @@
 import { api } from '@/lib/apiClient'
+import { tokenStore } from '@/lib/tokenStore'
 
 export interface Table {
   id: string
@@ -106,10 +107,12 @@ export async function regenerateQr(outletId: string, id: string): Promise<{ qrTo
 }
 
 export async function fetchQrImage(outletId: string, id: string): Promise<Blob> {
+  const accessToken = tokenStore.accessToken
   const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/outlets/${outletId}/tables/${id}/qr`, {
     credentials: 'include',
     headers: {
       'X-Outlet-Id': outletId,
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
   })
   if (!response.ok) {

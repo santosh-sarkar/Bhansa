@@ -20,7 +20,6 @@ function OutletSwitcher() {
   const queryClient = useQueryClient()
   const { user, hasPermission, getCurrentOutletId } = useAuthStore()
   const currentOutletId = getCurrentOutletId()
-  const isOwner = user?.assignments.some(a => a.role === 'owner' && a.isActive)
   const canManageOutlets = hasPermission('outlets.manage')
 
   const [menuOpen, setMenuOpen] = useState(false)
@@ -28,7 +27,7 @@ function OutletSwitcher() {
   const { data: outlets, isLoading, refetch } = useQuery({
     queryKey: ['outlets', 'list'],
     queryFn: () => fetchOutlets({ limit: 100 }),
-    enabled: isOwner || canManageOutlets,
+    enabled: !!user,
   })
 
   const switchMutation = useMutation({
@@ -60,15 +59,12 @@ function OutletSwitcher() {
   }
 
   if (!canManageOutlets) {
-    return (
-      currentOutletId && (
-        <Button variant="outline" size="sm" className="gap-2 hidden sm:flex" disabled>
-          <Building2 className="h-4 w-4" />
-          <span>{currentOutlet?.name ?? `Outlet ${currentOutletId.slice(0, 8)}`}</span>
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-      )
-    )
+    return currentOutlet ? (
+      <div className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex">
+        <Building2 className="h-4 w-4" aria-hidden="true" />
+        <span>{currentOutlet.name}</span>
+      </div>
+    ) : null
   }
 
   return (

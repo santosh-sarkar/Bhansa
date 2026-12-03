@@ -84,7 +84,7 @@ type UpdateTableForm = z.infer<typeof updateTableSchema>
 
 // ===== Helper Components =====
 
-function TablesTable({ tables, isLoading }: { tables: TableType[]; isLoading: boolean }) {
+function TablesTable({ tables, isLoading, canManage }: { tables: TableType[]; isLoading: boolean; canManage: boolean }) {
   const queryClient = useQueryClient()
   const { defer, handleOpenChangeComplete } = useDeferredMenuAction()
 
@@ -127,16 +127,20 @@ function TablesTable({ tables, isLoading }: { tables: TableType[]; isLoading: bo
       <div className="text-center py-12">
         <QrCode className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
         <h3 className="text-lg font-medium text-foreground mb-2">No tables yet</h3>
-        <p className="text-muted-foreground mb-4">Create your first table to start accepting orders.</p>
-        <Button onClick={() => document.getElementById('create-table-dialog')?.click()}>
-          <Plus className="h-4 w-4 mr-2" />
-          Create Table
-        </Button>
+        <p className="text-muted-foreground mb-4">
+          {canManage
+            ? 'Create your first table to start accepting orders.'
+            : 'No tables have been configured for this outlet yet. Ask a manager to add tables.'}
+        </p>
+        {canManage && (
+          <Button onClick={() => document.getElementById('create-table-dialog')?.click()}>
+            <Plus className="h-4 w-4 mr-2" />
+            Create Table
+          </Button>
+        )}
       </div>
     )
   }
-
-  const outletId = queryClient.getQueryData(['outletId']) as string
 
   return (
     <Table>
@@ -184,28 +188,32 @@ function TablesTable({ tables, isLoading }: { tables: TableType[]; isLoading: bo
                     <Download className="h-4 w-4 mr-2" />
                     Download QR Image
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => defer(() => window.dispatchEvent(new CustomEvent('edit-table', { detail: table })))}>
-                    <Edit className="h-4 w-4 mr-2" />
-                    Edit
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => window.dispatchEvent(new CustomEvent('regenerate-qr', { detail: table.id }))}>
-                    <QrCode className="h-4 w-4 mr-2" />
-                    Regenerate QR
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onClick={() => {
-                      if (confirm(`Deactivate table "${table.label}"?`)) {
-                        deactivateMutation.mutate(table.id)
-                      }
-                    }}
-                    disabled={deactivateMutation.isPending}
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Deactivate
-                  </DropdownMenuItem>
+                  {canManage && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => defer(() => window.dispatchEvent(new CustomEvent('edit-table', { detail: table })))}>
+                        <Edit className="h-4 w-4 mr-2" />
+                        Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => window.dispatchEvent(new CustomEvent('regenerate-qr', { detail: table.id }))}>
+                        <QrCode className="h-4 w-4 mr-2" />
+                        Regenerate QR
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onClick={() => {
+                          if (confirm(`Deactivate table "${table.label}"?`)) {
+                            deactivateMutation.mutate(table.id)
+                          }
+                        }}
+                        disabled={deactivateMutation.isPending}
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Deactivate
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </TableCell>
@@ -461,7 +469,7 @@ function QRCodeDialog() {
     setIsLoading(true)
     setIsOpen(true)
     try {
-      const tablesData = queryClient.getQueryData(['tables']) as { data: TableType[] } | undefined
+      const tablesData = queryClient.getQueryData(['tables', outletId]) as { data: TableType[] } | undefined
       const table = tablesData?.data.find(t => t.id === tableId)
       if (!table) throw new Error('Table not found')
 
@@ -579,8 +587,9 @@ function QRCodeDialog() {
 
 export default function TablesPage() {
   const queryClient = useQueryClient()
-  const { getCurrentOutletId } = useAuthStore()
+  const { getCurrentOutletId, hasPermission } = useAuthStore()
   const outletId = getCurrentOutletId()
+  const canManage = hasPermission('tables.manage')
 
   useEffect(() => {
     if (outletId) {
@@ -588,7 +597,7 @@ export default function TablesPage() {
     }
   }, [outletId, queryClient])
 
-  const { data: tablesData, isLoading, error } = useQuery({
+  const { data: tablesData, isLoading } = useQuery({
     queryKey: ['tables', outletId],
     queryFn: () => fetchTables(outletId!),
     enabled: !!outletId,
@@ -609,9 +618,13 @@ export default function TablesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Tables</h1>
-          <p className="text-muted-foreground">Manage tables and QR codes for ordering.</p>
+          <p className="text-muted-foreground">
+            {canManage
+              ? 'Manage tables and QR codes for ordering.'
+              : 'View tables and QR codes for ordering.'}
+          </p>
         </div>
-        <CreateTableDialog onSuccess={() => queryClient.invalidateQueries({ queryKey: ['tables'] })} />
+        {canManage && <CreateTableDialog onSuccess={() => queryClient.invalidateQueries({ queryKey: ['tables'] })} />}
       </div>
 
       <Card>
@@ -619,11 +632,13 @@ export default function TablesPage() {
           <CardTitle>Tables</CardTitle>
         </CardHeader>
         <CardContent>
-          <TablesTable tables={tablesData?.data ?? []} isLoading={isLoading} />
+          <TablesTable tables={tablesData?.data ?? []} isLoading={isLoading} canManage={canManage} />
         </CardContent>
       </Card>
 
-      <EditTableDialog onSuccess={() => queryClient.invalidateQueries({ queryKey: ['tables'] })} />
+      {canManage && (
+        <EditTableDialog onSuccess={() => queryClient.invalidateQueries({ queryKey: ['tables'] })} />
+      )}
       <QRCodeDialog />
     </div>
   )

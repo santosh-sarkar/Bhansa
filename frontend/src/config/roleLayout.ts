@@ -1,6 +1,6 @@
 import type { User } from '@/store/authStore'
 import { routes } from '@/config/routes'
-import { LayoutDashboard, Shield, Building2, Users, Utensils, ClipboardList, ChefHat, Package, CreditCard, BarChart3, Settings, Grid, Smartphone, Receipt, Truck } from 'lucide-react'
+import { LayoutDashboard, Shield, Building2, Users, Utensils, ClipboardList, ChefHat, Package, CreditCard, BarChart3, Settings, Grid, Smartphone, Receipt, Truck, Bell } from 'lucide-react'
 import { type UserRole, hasRole, isSuperAdmin, isOwner } from '@/lib/roleUtils'
 
 export interface NavItem {
@@ -92,9 +92,12 @@ export const ROLE_LAYOUTS: Record<UserRole, RoleLayoutConfig> = {
     prefix: routes.waiter,
     guard: (user) => hasRole(user, 'waiter'),
     nav: [
-      { name: 'Tables', href: routes.waiterTables, icon: Grid, permission: 'tables.manage' },
+      { name: 'Floor', href: routes.waiter, icon: LayoutDashboard, permission: null },
+      { name: 'Tables', href: routes.waiterTables, icon: Grid, permission: null },
       { name: 'Orders', href: routes.waiterOrders, icon: Smartphone, permission: 'order.create' },
       { name: 'Billing', href: routes.waiterBilling, icon: Receipt, permission: 'payment.record' },
+      { name: 'Notifications', href: routes.waiterNotifications, icon: Bell, permission: null },
+      { name: 'Settings', href: routes.waiterSettings, icon: Settings, permission: null },
     ],
     brand: { label: 'Bansa Floor', icon: Utensils, href: routes.waiter },
     header: { showOutletSwitcher: true, showConnectionIndicator: true, theme: 'light' },

@@ -38,6 +38,12 @@ orderRouter.get('/', requireOrgPermission('order.update_status'), validate({ que
 
 orderRouter.post('/', requireOrgPermission('order.create'), validate({ body: createStaffOrderSchema.shape.body }), createStaffOrderController);
 
+// Static routes must be registered before "/:id" so they are not captured by
+// the UUID-validated order detail route (e.g. GET /orders/sessions).
+orderRouter.get('/kitchen/board', requireOrgPermission('order.update_status'), validate({ query: kitchenBoardSchema.shape.query }), getKitchenBoardController);
+
+orderRouter.get('/sessions', requireOrgPermission('order.create'), validate({ query: listSessionsSchema.shape.query }), listSessionsController);
+
 orderRouter.get('/:id', requireOrgPermission('order.create'), validate({ params: orderIdSchema.shape.params }), getOrderController);
 
 orderRouter.patch('/:id/confirm', requireOrgPermission('order.update_status'), validate({ params: orderIdSchema.shape.params }), confirmOrderController);
@@ -50,12 +56,8 @@ orderRouter.patch('/items/:id/status', requireOrgPermission('order.update_status
 
 orderRouter.delete('/:id', requireOrgPermission('order.cancel'), validate({ params: orderIdSchema.shape.params, body: cancelOrderSchema.shape.body }), cancelOrderController);
 
-orderRouter.get('/kitchen/board', requireOrgPermission('order.update_status'), validate({ query: kitchenBoardSchema.shape.query }), getKitchenBoardController);
-
 orderRouter.post('/sessions/:id/request-bill', validate({ params: sessionIdSchema.shape.params }), requestBillController);
 
 orderRouter.post('/sessions/:id/close', requireOrgPermission('order.create'), validate({ params: sessionIdSchema.shape.params }), closeSessionController);
-
-orderRouter.get('/sessions', requireOrgPermission('order.create'), validate({ query: listSessionsSchema.shape.query }), listSessionsController);
 
 export { orderRouter };

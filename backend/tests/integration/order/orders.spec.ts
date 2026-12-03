@@ -168,6 +168,24 @@ describe('Staff Orders - Waiter Endpoints', () => {
     });
   });
 
+  describe('GET /api/v1/orders/sessions', () => {
+    it('should list open table sessions for waiter', async () => {
+      await createTestScenario(
+        app,
+        tenantA.outlet.id,
+        item1Id,
+        `test-sessions-${Date.now()}`,
+      );
+
+      const res = await waiterApi.get('/api/v1/orders/sessions?limit=20');
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(Array.isArray(res.body.data)).toBe(true);
+      expect(res.body.data.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
   describe('PATCH /api/v1/orders/:id/confirm', () => {
     it('should confirm a pending order as waiter', async () => {
       const { orderId } = await createTestScenario(
