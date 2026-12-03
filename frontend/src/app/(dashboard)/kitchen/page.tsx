@@ -122,9 +122,9 @@ export default function KitchenDashboard() {
   const readyOrders = orders.filter(o => o.status === 'ready')
 
   return (
-    <div className="space-y-6 bg-kds-background min-h-screen">
+    <div className="flex min-h-0 flex-1 flex-col gap-6 bg-kds-background">
       {/* Header Stats */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid shrink-0 gap-4 md:grid-cols-3">
         <Card className="bg-kds-surface border-kds-border">
           <CardContent className="flex items-center justify-between p-4">
             <div>
@@ -161,7 +161,7 @@ export default function KitchenDashboard() {
       </div>
 
       {/* Connection Status & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex shrink-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <h1 className="text-2xl font-bold text-kds-foreground">Kitchen Board</h1>
           <span className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium ${
@@ -191,16 +191,16 @@ export default function KitchenDashboard() {
       </div>
 
       {/* Kitchen Board - Three Columns */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-3 lg:grid-rows-1">
         {/* Pending Orders */}
-        <Card className="bg-kds-surface border-kds-border h-full flex flex-col">
+        <Card className="bg-kds-surface border-kds-border flex h-full min-h-0 flex-col">
           <CardHeader className="flex flex-row items-center justify-between border-b border-kds-border">
             <CardTitle className="flex items-center gap-2 text-blue-400">
               <Clock className="h-5 w-5" />
               Pending ({pendingOrders.length})
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex-1 overflow-y-auto">
+          <CardContent className="min-h-0 flex-1 overflow-y-auto">
             {pendingOrders.length === 0 ? (
               <div className="text-center py-12 text-kds-muted">
                 <Clock className="h-12 w-12 mx-auto mb-4 opacity-30" />
@@ -223,14 +223,14 @@ export default function KitchenDashboard() {
         </Card>
 
         {/* Preparing Orders */}
-        <Card className="bg-kds-surface border-kds-border h-full flex flex-col">
+        <Card className="bg-kds-surface border-kds-border flex h-full min-h-0 flex-col">
           <CardHeader className="flex flex-row items-center justify-between border-b border-kds-border">
             <CardTitle className="flex items-center gap-2 text-yellow-400">
               <ChefHat className="h-5 w-5" />
               Preparing ({preparingOrders.length})
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex-1 overflow-y-auto">
+          <CardContent className="min-h-0 flex-1 overflow-y-auto">
             {preparingOrders.length === 0 ? (
               <div className="text-center py-12 text-kds-muted">
                 <ChefHat className="h-12 w-12 mx-auto mb-4 opacity-30" />
@@ -253,14 +253,14 @@ export default function KitchenDashboard() {
         </Card>
 
         {/* Ready Orders */}
-        <Card className="bg-kds-surface border-kds-border h-full flex flex-col">
+        <Card className="bg-kds-surface border-kds-border flex h-full min-h-0 flex-col">
           <CardHeader className="flex flex-row items-center justify-between border-b border-kds-border">
             <CardTitle className="flex items-center gap-2 text-green-400">
               <CheckCircle className="h-5 w-5" />
               Ready ({readyOrders.length})
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex-1 overflow-y-auto">
+          <CardContent className="min-h-0 flex-1 overflow-y-auto">
             {readyOrders.length === 0 ? (
               <div className="text-center py-12 text-kds-muted">
                 <CheckCircle className="h-12 w-12 mx-auto mb-4 opacity-30" />

@@ -276,7 +276,7 @@ function RoleLayout({ user, hasPermission, hasRole, logout, getCurrentOutletId, 
 
   const sidebarBg = isKds ? 'bg-kds-background' : 'bg-background'
   const sidebarBorder = isKds ? 'border-kds-border' : 'border-r'
-  const insetBg = isKds ? 'bg-kds-background min-h-screen' : 'bg-background'
+  const insetBg = isKds ? 'bg-kds-background h-svh' : 'bg-background'
   const headerBg = isKds ? 'bg-kds-surface/80 backdrop-blur-sm border-kds-border' : 'bg-background/80 backdrop-blur-sm'
   const headerBorder = isKds ? 'border-kds-border' : 'border-b'
   const textColor = isKds ? 'text-kds-foreground' : 'text-foreground'
@@ -385,7 +385,7 @@ function RoleLayout({ user, hasPermission, hasRole, logout, getCurrentOutletId, 
           </header>
 
           {/* Page content */}
-          <main id="main-content" className="flex-1 p-4 lg:p-6" tabIndex={-1}>
+          <main id="main-content" className={cn('flex-1 p-4 lg:p-6', isKds && 'flex min-h-0 flex-col overflow-y-auto')} tabIndex={-1}>
             <OutletRequiredGuard
               user={user}
               hasPermission={hasPermission}
