@@ -13,11 +13,13 @@ export const GUEST_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 const isProduction = env.NODE_ENV === 'production';
 
+// When COOKIE_DOMAIN is empty we omit the attribute entirely, which yields a
+// host-only cookie (correct for Render/Vercel-style backend hosts).
 const BASE_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: true,
+  secure: isProduction,
   sameSite: isProduction ? ('none' as const) : ('lax' as const),
-  domain: env.COOKIE_DOMAIN,
+  ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
 };
 
 export function readCookie(req: Request, name: string): string | undefined {

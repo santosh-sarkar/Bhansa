@@ -27,7 +27,8 @@ const envSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
   JWT_ACCESS_TTL: z.string().min(1).default('15m'),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
-  COOKIE_DOMAIN: z.string().min(1).default('localhost'),
+  // Empty or missing means a host-only cookie (no Domain attribute).
+  COOKIE_DOMAIN: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
 
   // Required from the payments task onward.
 
