@@ -16,7 +16,11 @@ export function createApp(): Express {
 
   app.use(helmetMiddleware);
   app.use(corsMiddleware);
-  app.use(express.json({ limit: '1mb' }));
+  // Parse JSON only for non-multipart requests (multer handles multipart in routes)
+  app.use(express.json({ 
+    limit: '1mb',
+    type: ['application/json', 'application/*+json'],
+  }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParserMiddleware);
   app.use(bodyLimitMiddleware);

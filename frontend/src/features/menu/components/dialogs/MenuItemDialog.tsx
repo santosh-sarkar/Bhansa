@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -47,6 +47,7 @@ export function MenuItemDialog({ categories }: MenuItemDialogProps) {
   const [error, setError] = useState<string | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(editingItem?.imageUrl ?? null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const mutation = useMutation({
     mutationFn: async (data: { formData: MenuItemForm; file: File | null }) => {
@@ -228,20 +229,25 @@ export function MenuItemDialog({ categories }: MenuItemDialogProps) {
               <Label htmlFor="image">Image</Label>
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <Input 
-                      id="image" 
-                      type="file" 
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleFileChange}
-                      disabled={mutation.isPending}
-                      className="sr-only"
-                    />
-                    <Button type="button" variant="outline" disabled={mutation.isPending} className="w-full justify-center">
-                      <Upload className="h-4 w-4 mr-2" />
-                      {selectedFile ? 'Change Image' : 'Upload Image'}
-                    </Button>
-                  </label>
+                  <input 
+                    id="image" 
+                    type="file" 
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleFileChange}
+                    disabled={mutation.isPending}
+                    className="sr-only"
+                    ref={fileInputRef}
+                  />
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    disabled={mutation.isPending} 
+                    className="w-full justify-center"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload className="h-4 w-4 mr-2" />
+                    {selectedFile ? 'Change Image' : 'Upload Image'}
+                  </Button>
                   {selectedFile && (
                     <Button type="button" variant="ghost" size="icon" onClick={handleRemoveImage} disabled={mutation.isPending} aria-label="Remove image">
                       <ImageIcon className="h-4 w-4 text-destructive" />
