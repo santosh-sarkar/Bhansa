@@ -19,7 +19,11 @@ export function createApp(): Express {
   // Parse JSON only for non-multipart requests (multer handles multipart in routes)
   app.use(express.json({ 
     limit: '1mb',
-    type: ['application/json', 'application/*+json'],
+    type: (req) => {
+      const contentType = req.headers['content-type'] || '';
+      // Only parse JSON content types, skip multipart/form-data
+      return contentType.startsWith('application/json') || contentType.startsWith('application/');
+    },
   }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParserMiddleware);
