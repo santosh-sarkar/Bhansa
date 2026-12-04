@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { StatusBadge } from '@/features/super-admin/components/StatusBadge'
 import { LeadDetailDialog } from '@/features/super-admin/components/LeadDetailDialog'
-import { Pagination } from '@/features/super-admin/components/Pagination'
+import { Pagination } from '@/components/ui/pagination'
 import { PageHeader } from '@/features/super-admin/components/PageHeader'
 import { useLeadsQuery, useMarkLeadHandledMutation } from '@/features/super-admin/hooks/useSuperAdminQueries'
 import { formatDate } from '@/lib/utils'
@@ -162,7 +162,14 @@ export function LeadsPage() {
       </Card>
 
       {pagination && pagination.totalPages > 1 ? (
-        <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} isLoading={isLoading} onPageChange={setPage} />
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          limit={pagination.limit}
+          isLoading={isLoading}
+          onPageChange={setPage}
+        />
       ) : null}
 
       <LeadDetailDialog leadId={detailId} onClose={() => setDetailId(null)} />

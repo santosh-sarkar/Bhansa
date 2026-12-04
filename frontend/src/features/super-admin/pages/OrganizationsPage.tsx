@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PageHeader } from '@/features/super-admin/components/PageHeader'
-import { Pagination } from '@/features/super-admin/components/Pagination'
+import { Pagination } from '@/components/ui/pagination'
 import { StatusBadge } from '@/features/super-admin/components/StatusBadge'
 import { ConfirmDialog } from '@/features/super-admin/components/ConfirmDialog'
 import { OrganizationDetailDialog } from '@/features/super-admin/components/OrganizationDetailDialog'
@@ -193,6 +193,7 @@ export function OrganizationsPage() {
           page={data.pagination.page}
           totalPages={data.pagination.totalPages}
           total={data.pagination.total}
+          limit={data.pagination.limit}
           isLoading={isLoading}
           onPageChange={setPage}
         />
