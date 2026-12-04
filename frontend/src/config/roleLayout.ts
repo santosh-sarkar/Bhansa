@@ -55,6 +55,7 @@ export const ROLE_LAYOUTS: Record<UserRole, RoleLayoutConfig> = {
     nav: [
       { name: 'Dashboard', href: routes.owner, icon: LayoutDashboard, permission: null },
       { name: 'Outlets', href: routes.ownerOutlets, icon: Building2, permission: 'outlets.manage' },
+      { name: 'Tables', href: routes.ownerTables, icon: Building2, permission: 'tables.manage' },
       { name: 'Staff', href: routes.ownerStaff, icon: Users, permission: 'staff.manage' },
       { name: 'Menu', href: routes.ownerMenu, icon: Utensils, permission: 'menu.edit' },
       { name: 'Orders', href: routes.ownerOrders, icon: ClipboardList, permission: 'order.manage' },

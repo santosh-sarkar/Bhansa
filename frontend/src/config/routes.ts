@@ -43,6 +43,7 @@ export const routes = {
   ownerOutletDetail: (outletId: string) => `/owner/outlets/${outletId}`,
   ownerStaff: '/owner/staff',
   ownerMenu: '/owner/menu',
+  ownerTables: '/owner/tables',
   ownerOrders: '/owner/orders',
   ownerKitchen: '/owner/kitchen',
   ownerInventory: '/owner/inventory',
