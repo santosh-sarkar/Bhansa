@@ -211,7 +211,7 @@ export default function LandingPage() {
       {/* Trust Bar */}
       <section className="py-16 border-y border-border" aria-labelledby="trust-heading">
         <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-12">
+          <div className="">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
               {stats.map((stat) => (
                 <div key={stat.label}>
