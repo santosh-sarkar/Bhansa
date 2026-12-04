@@ -14,13 +14,13 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Loader2, Upload } from 'lucide-react'
+import { Loader2, Upload, Image as ImageIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMenuDialogs } from '../MenuDialogContext'
-import { createMenuItem, updateMenuItem, uploadMenuImage, type MenuItem, type Category, type CreateMenuItemInput, type UpdateMenuItemInput } from '@/features/menu/services/menu.api'
+import { createMenuItem, updateMenuItem, type MenuItem, type Category } from '@/features/menu/services/menu.api'
 
 const menuItemSchema = z.object({
   categoryId: z.string().min(1, 'Category is required'),
@@ -46,10 +46,46 @@ export function MenuItemDialog({ categories }: MenuItemDialogProps) {
   const isOpen = isEditing || creatingItem
   const [error, setError] = useState<string | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(editingItem?.imageUrl ?? null)
-  const [isUploading, setIsUploading] = useState(false)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
 
   const mutation = useMutation({
-    mutationFn: (data: MenuItemForm) => isEditing ? updateMenuItem(editingItem!.id, data) : createMenuItem(data),
+    mutationFn: async (data: { formData: MenuItemForm; file: File | null }) => {
+      const formData = new FormData()
+      formData.append('category_id', data.formData.categoryId)
+      formData.append('name', data.formData.name)
+      if (data.formData.description) formData.append('description', data.formData.description)
+      if (data.formData.imageUrl) formData.append('image_url', data.formData.imageUrl)
+      formData.append('base_price', String(data.formData.price))
+      if (data.formData.isVegetarian !== undefined) formData.append('is_veg', String(data.formData.isVegetarian))
+      if (data.formData.displayOrder !== undefined) formData.append('sort_order', String(data.formData.displayOrder))
+      if (data.file) formData.append('image', data.file)
+
+      // Call the appropriate API function with FormData
+      // We need to use the lower-level apiClient since we're sending FormData
+      const { apiClient } = await import('@/lib/apiClient')
+      const { tokenStore } = await import('@/lib/tokenStore')
+      const { useAuthStore } = await import('@/store/authStore')
+      
+      const accessToken = tokenStore.accessToken
+      const outletId = useAuthStore.getState().getCurrentOutletId()
+      
+      const headers: HeadersInit = {}
+      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`
+      if (outletId) headers['X-Outlet-Id'] = outletId
+      
+      const endpoint = isEditing ? `/menu/items/${editingItem!.id}` : '/menu/items'
+      const method = isEditing ? 'PATCH' : 'POST'
+      
+      const response = await apiClient<{ item: { id: string; category_id: string; category?: { name: string }; name: string; description: string | null; image_url: string | null; base_price: string | number; is_veg: boolean | null; is_active: boolean; sort_order: number; options?: unknown[]; outletOverrides?: unknown[] } }>(endpoint, {
+        method,
+        headers,
+        body: formData,
+        credentials: 'include',
+      })
+      
+      if (response.error) throw new Error(response.error.message)
+      return response.data!.item
+    },
     onSuccess: () => {
       setError(null)
       queryClient.invalidateQueries({ queryKey: ['menu', 'items'] })
@@ -87,6 +123,7 @@ export function MenuItemDialog({ categories }: MenuItemDialogProps) {
         displayOrder: editingItem.displayOrder ?? 0,
       })
       setImagePreview(editingItem.imageUrl ?? null)
+      setSelectedFile(null)
     } else if (!isEditing) {
       reset({
         categoryId: categories[0]?.id ?? '',
@@ -98,27 +135,40 @@ export function MenuItemDialog({ categories }: MenuItemDialogProps) {
         displayOrder: 0,
       })
       setImagePreview(null)
+      setSelectedFile(null)
     }
   }, [isEditing, editingItem, categories, reset, setImagePreview])
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
 
-    setIsUploading(true)
-    try {
-      const { url } = await uploadMenuImage(file)
-      setImagePreview(url)
-      setValue('imageUrl', url)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed')
-    } finally {
-      setIsUploading(false)
+    // Validate file type
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+    if (!allowedTypes.includes(file.type)) {
+      setError('Invalid file type. Only JPEG, PNG, and WebP are allowed.')
+      return
     }
+
+    // Validate file size (5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      setError('File size exceeds 5MB limit.')
+      return
+    }
+
+    setError(null)
+    setSelectedFile(file)
+    setImagePreview(URL.createObjectURL(file))
+  }
+
+  const handleRemoveImage = () => {
+    setSelectedFile(null)
+    setImagePreview(null)
+    setValue('imageUrl', '')
   }
 
   const onSubmit = (data: MenuItemForm) => {
-    mutation.mutate(data)
+    mutation.mutate({ formData: data, file: selectedFile })
   }
 
   if (!isOpen) return null
@@ -175,19 +225,36 @@ export function MenuItemDialog({ categories }: MenuItemDialogProps) {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="imageUrl">Image URL</Label>
-              <div className="flex gap-2">
-                <Input id="imageUrl" {...register('imageUrl')} placeholder="https://..." disabled={mutation.isPending} />
-                <Button type="button" variant="outline" onClick={() => document.getElementById('image-upload')?.click()} disabled={mutation.isPending || isUploading}>
-                  <Upload className="h-4 w-4 mr-2" />Upload
-                </Button>
-                <input id="image-upload" type="file" accept="image/*" onChange={handleImageUpload} className="hidden" disabled={mutation.isPending} />
-              </div>
-              {imagePreview && (
-                <div className="relative w-32 h-32">
-                  <img src={imagePreview} alt="Preview" className="w-full h-full object-cover rounded border" />
+              <Label htmlFor="image">Image</Label>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <Input 
+                      id="image" 
+                      type="file" 
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleFileChange}
+                      disabled={mutation.isPending}
+                      className="sr-only"
+                    />
+                    <Button type="button" variant="outline" disabled={mutation.isPending} className="w-full justify-center">
+                      <Upload className="h-4 w-4 mr-2" />
+                      {selectedFile ? 'Change Image' : 'Upload Image'}
+                    </Button>
+                  </label>
+                  {selectedFile && (
+                    <Button type="button" variant="ghost" size="icon" onClick={handleRemoveImage} disabled={mutation.isPending} aria-label="Remove image">
+                      <ImageIcon className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
-              )}
+                {imagePreview && (
+                  <div className="relative w-32 h-32">
+                    <img src={imagePreview} alt="Preview" className="w-full h-full object-cover rounded border" />
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground">JPEG, PNG, or WebP. Max 5MB.</p>
+              </div>
             </div>
 
             <div className="flex items-center gap-2">

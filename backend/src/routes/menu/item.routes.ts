@@ -17,6 +17,7 @@ import {
   updateMenuItemSchema,
 } from '@/validations/menu/item.schema';
 import { planLimitMiddleware } from '@/middlewares/planLimit';
+import { multerUpload } from '@/middlewares/multer';
 
 const itemRouter = Router();
 
@@ -40,18 +41,22 @@ itemRouter.get(
 );
 
 // Create menu item - requires menu.edit permission, plan-gated by max_menu_items
+// Accepts multipart/form-data with optional image file
 itemRouter.post(
   '/',
   requireOrgPermission('menu.edit'),
+  multerUpload.single('image'),
   validate({ body: createMenuItemSchema.shape.body }),
   planLimitMiddleware('menuItem'),
   createMenuItemController,
 );
 
 // Update menu item - requires menu.edit permission
+// Accepts multipart/form-data with optional image file
 itemRouter.patch(
   '/:id',
   requireOrgPermission('menu.edit'),
+  multerUpload.single('image'),
   validate({ params: menuItemIdSchema.shape.params, body: updateMenuItemSchema.shape.body }),
   updateMenuItemController,
 );

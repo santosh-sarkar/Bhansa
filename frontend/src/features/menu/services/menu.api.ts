@@ -274,29 +274,37 @@ export async function fetchMenuItem(id: string): Promise<MenuItem> {
 }
 
 export async function createMenuItem(data: CreateMenuItemInput): Promise<MenuItem> {
-  const result = await api.post<{ item: BackendMenuItem }>('/menu/items', {
-    category_id: data.categoryId,
-    name: data.name,
-    description: data.description,
-    image_url: data.imageUrl,
-    base_price: data.price,
-    is_veg: data.isVegetarian,
-    sort_order: data.displayOrder,
+  const formData = new FormData()
+  formData.append('category_id', data.categoryId)
+  formData.append('name', data.name)
+  if (data.description) formData.append('description', data.description)
+  if (data.imageUrl) formData.append('image_url', data.imageUrl)
+  formData.append('base_price', String(data.price))
+  if (data.isVegetarian !== undefined) formData.append('is_veg', String(data.isVegetarian))
+  if (data.displayOrder !== undefined) formData.append('sort_order', String(data.displayOrder))
+  // Note: image file is appended separately by the caller if provided
+
+  const result = await api.post<{ item: BackendMenuItem }>('/menu/items', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
   })
   if (result.error) throw new Error(result.error.message)
   return mapMenuItem(result.data!.item)
 }
 
 export async function updateMenuItem(id: string, data: UpdateMenuItemInput): Promise<MenuItem> {
-  const result = await api.patch<{ item: BackendMenuItem }>(`/menu/items/${id}`, {
-    category_id: data.categoryId,
-    name: data.name,
-    description: data.description,
-    image_url: data.imageUrl,
-    base_price: data.price,
-    is_veg: data.isVegetarian,
-    is_active: data.isActive,
-    sort_order: data.displayOrder,
+  const formData = new FormData()
+  if (data.categoryId) formData.append('category_id', data.categoryId)
+  if (data.name) formData.append('name', data.name)
+  if (data.description !== undefined) formData.append('description', data.description ?? '')
+  if (data.imageUrl !== undefined) formData.append('image_url', data.imageUrl ?? '')
+  if (data.price !== undefined) formData.append('base_price', String(data.price))
+  if (data.isVegetarian !== undefined) formData.append('is_veg', String(data.isVegetarian))
+  if (data.isActive !== undefined) formData.append('is_active', String(data.isActive))
+  if (data.displayOrder !== undefined) formData.append('sort_order', String(data.displayOrder))
+  // Note: image file is appended separately by the caller if provided
+
+  const result = await api.patch<{ item: BackendMenuItem }>(`/menu/items/${id}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
   })
   if (result.error) throw new Error(result.error.message)
   return mapMenuItem(result.data!.item)
