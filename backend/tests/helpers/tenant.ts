@@ -32,7 +32,7 @@ export interface TenantApi {
   post(path: string, body?: object): ApiTest;
   patch(path: string, body?: object): ApiTest;
   put(path: string, body?: object): ApiTest;
-  delete(path: string): ApiTest;
+  delete(path: string, body?: object): ApiTest;
   /** Same signed-in user, different `X-Outlet-Id`. */
   at(outletId: string): TenantApi;
 }
@@ -167,7 +167,7 @@ export function tenantApi(app: Express, session: TenantSession): TenantApi {
       post: (path, body) => send(request(app).post(path), body),
       patch: (path, body) => send(request(app).patch(path), body),
       put: (path, body) => send(request(app).put(path), body),
-      delete: (path) => send(request(app).delete(path)),
+      delete: (path, body) => send(request(app).delete(path), body),
       at: (otherOutletId) => build(otherOutletId),
     };
   };

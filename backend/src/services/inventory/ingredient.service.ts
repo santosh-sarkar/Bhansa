@@ -1,7 +1,11 @@
 import type { Prisma } from '@prisma/client';
 import { AppError } from '@/errors/AppError';
 import { prisma } from '@/lib/prisma';
-import { getManageableOutletIds, type StaffActor } from '@/services/staff/access';
+import {
+  getAccessibleOutletIds,
+  getManageableOutletIds,
+  type StaffActor,
+} from '@/services/staff/access';
 
 export interface IngredientListItem {
   id: string;
@@ -50,11 +54,11 @@ export async function listIngredients(
   }
 
   // Ingredients are organization-level, permission check is done in middleware
-  // but we verify manageable outlet access for managers
-  const { organizationWide, outletIds } = await getManageableOutletIds(actor);
+  // but we verify the caller has access to at least one outlet
+  const { organizationWide, outletIds } = await getAccessibleOutletIds(actor);
 
   if (!organizationWide && outletIds.length === 0) {
-    throw new AppError('FORBIDDEN', 'No outlet access to manage ingredients', 403);
+    throw new AppError('FORBIDDEN', 'No outlet access to view ingredients', 403);
   }
 
   const where: Record<string, unknown> = {

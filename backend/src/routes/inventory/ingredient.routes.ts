@@ -22,10 +22,10 @@ const ingredientRouter = Router();
 // All routes require authentication
 ingredientRouter.use(authMiddleware);
 
-// List ingredients - requires inventory.manage permission (organization-wide)
+// List ingredients - requires inventory.view permission
 ingredientRouter.get(
   '/',
-  requireOrgPermission('inventory.manage'),
+  requireOrgPermission('inventory.view'),
   validate({ query: listIngredientsSchema.shape.query }),
   listIngredientsController,
 );

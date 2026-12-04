@@ -10,6 +10,8 @@ import {
 import type { TableStatus } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { deductStockForOrder } from '@/services/inventory/stock-deduction.service';
+import { updateAutoUnavailableForIngredient } from '@/services/inventory/auto-unavailable.service';
+import { getAccessibleOutletIds } from '@/services/staff/access';
 
 type TransactionClient = Prisma.TransactionClient;
 
@@ -130,17 +132,30 @@ export async function transitionOrderStatus(
   };
   previousStatus: OrderStatus;
 }> {
-  // Fetch current order if currentStatus not provided
-  if (!currentStatus) {
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
-      select: { status: true },
-    });
-    if (!order) {
-      throw new AppError('NOT_FOUND', 'Order not found', 404);
-    }
-    currentStatus = order.status;
+  // Fetch the order to validate its status and outlet access
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      status: true,
+      outlet_id: true,
+      outlet: { select: { organization_id: true } },
+    },
+  });
+
+  if (!order) {
+    throw new AppError('NOT_FOUND', 'Order not found', 404);
   }
+
+  if (order.outlet.organization_id !== actor.organizationId) {
+    throw new AppError('FORBIDDEN', 'Not authorized for this outlet', 403);
+  }
+
+  const access = await getAccessibleOutletIds({ id: actor.userId });
+  if (!access.organizationWide && !access.outletIds.includes(order.outlet_id)) {
+    throw new AppError('FORBIDDEN', 'Not authorized for this outlet', 403);
+  }
+
+  currentStatus = currentStatus ?? order.status;
 
   // Validate transition
   if (!isValidOrderTransition(currentStatus, newStatus)) {
@@ -279,6 +294,14 @@ export async function transitionOrderStatus(
 
                 // Check and emit low stock event if below threshold
                 await checkAndEmitLowStock(
+                  tx,
+                  updatedOrder.outlet_id,
+                  r.ingredient_id,
+                  newQuantity,
+                );
+
+                // Re-enable menu items that can be made again
+                await updateAutoUnavailableForIngredient(
                   tx,
                   updatedOrder.outlet_id,
                   r.ingredient_id,
@@ -554,6 +577,14 @@ export async function transitionOrderItemStatus(
 
             // Check and emit low stock event if below threshold
             await checkAndEmitLowStock(tx, item.order.outlet_id, r.ingredient_id, newQuantity);
+
+            // Re-enable menu items that can be made again
+            await updateAutoUnavailableForIngredient(
+              tx,
+              item.order.outlet_id,
+              r.ingredient_id,
+              newQuantity,
+            );
           }
         }
       }

@@ -177,7 +177,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
     return { orderId: res.body.data.order.id };
   }
 
-  describe('POST /api/v1/orders/:id/cancel (PD-008 rules)', () => {
+  describe('DELETE /api/v1/orders/:id (PD-008 cancellation rules)', () => {
     describe('Before preparing (pending_confirmation, placed) - anyone with order.cancel can cancel, stock restored', () => {
       it('should cancel pending_confirmation order as waiter', async () => {
         // Create a public order (stays in pending_confirmation)
@@ -188,7 +188,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
           `cancel-pending-${Date.now()}`,
         );
 
-        const res = await waiterApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await waiterApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Customer changed mind',
         });
 
@@ -207,7 +207,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
 
         await confirmOrder(waiterApi, orderId);
 
-        const res = await waiterApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await waiterApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Customer left',
         });
 
@@ -216,21 +216,21 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         expect(res.body.data.previousStatus).toBe('placed');
       });
 
-      it('should cancel placed order as kitchen', async () => {
+      it('should forbid kitchen from cancelling a placed order', async () => {
         const { orderId } = await createPendingStaffOrder(
-          kitchenApi,
+          waiterApi,
           item1Id,
           `cancel-placed-kitchen-${Date.now()}`,
         );
 
         await confirmOrder(kitchenApi, orderId);
 
-        const res = await kitchenApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await kitchenApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Kitchen cancelled',
         });
 
-        expect(res.status).toBe(200);
-        expect(res.body.data.order.status).toBe('cancelled');
+        expect(res.status).toBe(403);
+        expect(res.body.error.code).toBe('FORBIDDEN');
       });
     });
 
@@ -245,7 +245,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await confirmOrder(managerApi, orderId);
         await prepareOrder(kitchenApi, orderId);
 
-        const res = await managerApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await managerApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Manager decision',
         });
 
@@ -263,7 +263,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await confirmOrder(ownerAApi, orderId);
         await prepareOrder(kitchenApi, orderId);
 
-        const res = await ownerAApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await ownerAApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Owner decision',
         });
 
@@ -281,7 +281,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await confirmOrder(waiterApi, orderId);
         await prepareOrder(kitchenApi, orderId);
 
-        const res = await waiterApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await waiterApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Waiter tries to cancel',
         });
 
@@ -291,7 +291,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
 
       it('should forbid kitchen from cancelling preparing order', async () => {
         const { orderId } = await createPendingStaffOrder(
-          kitchenApi,
+          waiterApi,
           item1Id,
           `cancel-preparing-kitchen-${Date.now()}`,
         );
@@ -299,7 +299,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await confirmOrder(kitchenApi, orderId);
         await prepareOrder(kitchenApi, orderId);
 
-        const res = await kitchenApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await kitchenApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Kitchen tries to cancel',
         });
 
@@ -320,7 +320,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await prepareOrder(kitchenApi, orderId);
         await readyOrder(kitchenApi, orderId);
 
-        const res = await ownerAApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await ownerAApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Owner cancels ready',
         });
 
@@ -339,7 +339,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await prepareOrder(kitchenApi, orderId);
         await readyOrder(kitchenApi, orderId);
 
-        const res = await waiterApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await waiterApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Waiter tries',
         });
 
@@ -357,7 +357,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await prepareOrder(kitchenApi, orderId);
         await readyOrder(kitchenApi, orderId);
 
-        const res = await managerApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await managerApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Manager tries',
         });
 
@@ -376,7 +376,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await readyOrder(kitchenApi, orderId);
         await serveOrder(ownerAApi, orderId);
 
-        const res = await ownerAApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await ownerAApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Owner cancels served',
         });
 
@@ -396,7 +396,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await readyOrder(kitchenApi, orderId);
         await serveOrder(waiterApi, orderId);
 
-        const res = await waiterApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await waiterApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Waiter tries',
         });
 
@@ -415,7 +415,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await readyOrder(kitchenApi, orderId);
         await serveOrder(managerApi, orderId);
 
-        const res = await managerApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const res = await managerApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Manager tries',
         });
 
@@ -438,20 +438,20 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         await completeOrder(ownerAApi, orderId);
 
         // Try as owner
-        const ownerRes = await ownerAApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const ownerRes = await ownerAApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Owner tries completed',
         });
         expect(ownerRes.status).toBe(400);
         expect(ownerRes.body.error.code).toBe('INVALID_STATE_TRANSITION');
 
         // Try as manager
-        const mgrRes = await managerApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const mgrRes = await managerApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Manager tries completed',
         });
         expect(mgrRes.status).toBe(400);
 
         // Try as waiter
-        const waiterRes = await waiterApi.patch(`/api/v1/orders/${orderId}/cancel`, {
+        const waiterRes = await waiterApi.delete(`/api/v1/orders/${orderId}`, {
           reason: 'Waiter tries completed',
         });
         expect(waiterRes.status).toBe(400);
@@ -466,7 +466,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
           `cancel-no-reason-${Date.now()}`,
         );
 
-        const res = await waiterApi.patch(`/api/v1/orders/${orderId}/cancel`, {});
+        const res = await waiterApi.delete(`/api/v1/orders/${orderId}`, {});
 
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('VALIDATION_ERROR');
@@ -474,7 +474,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
 
       it('should return 404 for non-existent order', async () => {
         const fakeId = '00000000-0000-0000-0000-000000000000';
-        const res = await waiterApi.patch(`/api/v1/orders/${fakeId}/cancel`, { reason: 'Test' });
+        const res = await waiterApi.delete(`/api/v1/orders/${fakeId}`, { reason: 'Test' });
 
         expect(res.status).toBe(404);
       });
@@ -487,7 +487,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         );
 
         const res = await request(app)
-          .patch(`/api/v1/orders/${orderId}/cancel`)
+          .delete(`/api/v1/orders/${orderId}`)
           .send({ reason: 'Test' })
           .set('X-Outlet-Id', tenantA.outlet.id);
 
@@ -537,7 +537,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
 
         // Cancel from the original outlet (should succeed since permission is org-wide)
         const res = await request(app)
-          .patch(`/api/v1/orders/${orderId}/cancel`)
+          .delete(`/api/v1/orders/${orderId}`)
           .send({ reason: 'Test' })
           .set('Cookie', waiterSession.cookie)
           .set('X-Outlet-Id', tenantA.outlet.id);
@@ -589,7 +589,7 @@ describe('Order Cancellation with Reason and Permission Rules (PD-008)', () => {
         });
 
         await confirmOrder(waiterApi, orderId);
-        await waiterApi.patch(`/api/v1/orders/${orderId}/cancel`, { reason: 'Test stock restore' });
+        await waiterApi.delete(`/api/v1/orders/${orderId}`, { reason: 'Test stock restore' });
 
         // Get stock after
         const stockAfter = await prisma.outletStock.findUnique({

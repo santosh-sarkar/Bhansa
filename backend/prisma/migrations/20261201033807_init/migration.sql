@@ -1,3 +1,7 @@
+-- Extensions
+-- CITEXT is used by users.email, invitations.email and custom_plan_leads.contact_email.
+CREATE EXTENSION IF NOT EXISTS citext;
+
 -- CreateEnum
 CREATE TYPE "subscription_status" AS ENUM ('trialing', 'active', 'grace', 'suspended', 'cancelled');
 

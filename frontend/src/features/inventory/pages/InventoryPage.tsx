@@ -66,7 +66,7 @@ import {
 } from 'lucide-react'
 
 import { useAuthStore } from '@/store/authStore'
-import { api } from '@/lib/apiClient'
+import { fetchMenuItems } from '@/features/menu/services/menu.api'
 import {
   fetchIngredients,
   createIngredient,
@@ -570,20 +570,12 @@ function RecipesTab({ outletId }: { outletId: string }) {
   const { data: ingredients = [] } = useInventoryIngredientOptions(outletId)
 
   const [menuItemId, setMenuItemId] = useState('')
-  const { data: menuItems = [] } = useQuery({
+  const { data: menuItemPage } = useQuery({
     queryKey: ['inventory', 'menuItems', outletId],
-    queryFn: async () => {
-      const result = await api.get<{ categories?: Array<{ items: Array<{ id: string; name: string; isActive?: boolean }> }> }>(
-        '/menu/effective',
-        { outletId },
-      )
-      if (result.error) throw new Error(result.error.message)
-      return (result.data.categories ?? []).flatMap((category) =>
-        category.items.filter((item) => item.isActive).map(({ id, name }) => ({ id, name })),
-      )
-    },
-    enabled: !!outletId,
+    queryFn: () => fetchMenuItems({ limit: 100, isActive: true }),
+    enabled: !!outletId && hasPermission('menu.edit'),
   })
+  const menuItems = menuItemPage?.data.map(({ id, name }) => ({ id, name })) ?? []
 
   const { data: recipeData, isLoading } = useQuery({
     queryKey: ['recipe', outletId, menuItemId],
@@ -899,10 +891,13 @@ function StockTab({ outletId }: { outletId: string }) {
             Stock Levels
           </h2>
           {isBulkEditing && (
-            <Button onClick={handleBulkSave} disabled={bulkUpdateMutation.isPending}>
-              <CheckCircle className="h-4 w-4 mr-2" />
-              Save All
-            </Button>
+            <>
+              <Button onClick={handleBulkSave} disabled={bulkUpdateMutation.isPending}>
+                <CheckCircle className="h-4 w-4 mr-2" />
+                Save All
+              </Button>
+              <span className="text-xs text-muted-foreground">0 = low-stock alerts off</span>
+            </>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -970,7 +965,12 @@ function StockTab({ outletId }: { outletId: string }) {
                           )}
                         </TableCell>
                         <TableCell>
-                          {item.isLow ? (
+                          {Number(item.quantity) <= 0 ? (
+                            <Badge variant="destructive" className="gap-1">
+                              <AlertTriangle className="h-3 w-3" />
+                              Out of Stock
+                            </Badge>
+                          ) : item.isLow ? (
                             <Badge variant="destructive" className="gap-1">
                               <AlertTriangle className="h-3 w-3" />
                               Low Stock
@@ -1496,8 +1496,8 @@ function MovementsTab({ outletId }: { outletId: string }) {
                         <TableCell><MovementTypeBadge type={movement.type} /></TableCell>
                         <TableCell className="font-medium">{movement.ingredientName}</TableCell>
                         <TableCell className="text-right font-mono text-sm">
-                          <span className={movement.type === 'wastage' || (movement.type === 'adjustment' && movement.quantityDelta.startsWith('-')) ? 'text-destructive' : 'text-green-600'}>
-                            {movement.type === 'wastage' ? '-' : ''}{movement.quantityDelta} {movement.ingredientUnit}
+                          <span className={Number(movement.quantityDelta) < 0 ? 'text-destructive' : 'text-green-600'}>
+                            {Number(movement.quantityDelta) > 0 ? '+' : ''}{movement.quantityDelta} {movement.ingredientUnit}
                           </span>
                         </TableCell>
                         <TableCell className="text-right font-mono text-sm">{Number(movement.balanceAfter).toLocaleString()}</TableCell>
@@ -1548,7 +1548,7 @@ function MovementsTab({ outletId }: { outletId: string }) {
 // ===== Main Page =====
 
 export default function InventoryPage() {
-  const { getCurrentOutletId } = useAuthStore()
+  const { getCurrentOutletId, hasPermission } = useAuthStore()
   const outletId = getCurrentOutletId()
 
   if (!outletId) {
@@ -1580,26 +1580,34 @@ export default function InventoryPage() {
             <Utensils className="h-4 w-4 shrink-0" />
             Ingredients
           </TabsTrigger>
-          <TabsTrigger value="recipes" className="!flex-none h-9 gap-2 px-4 text-sm">
-            <ClipboardList className="h-4 w-4 shrink-0" />
-            Recipes
-          </TabsTrigger>
+          {hasPermission('menu.edit') && (
+            <TabsTrigger value="recipes" className="!flex-none h-9 gap-2 px-4 text-sm">
+              <ClipboardList className="h-4 w-4 shrink-0" />
+              Recipes
+            </TabsTrigger>
+          )}
           <TabsTrigger value="stock" className="!flex-none h-9 gap-2 px-4 text-sm">
             <Package className="h-4 w-4 shrink-0" />
             Stock
           </TabsTrigger>
-          <TabsTrigger value="restock" className="!flex-none h-9 gap-2 px-4 text-sm">
-            <Truck className="h-4 w-4 shrink-0" />
-            Restock
-          </TabsTrigger>
-          <TabsTrigger value="adjust" className="!flex-none h-9 gap-2 px-4 text-sm">
-            <Zap className="h-4 w-4 shrink-0" />
-            Adjust
-          </TabsTrigger>
-          <TabsTrigger value="wastage" className="!flex-none h-9 gap-2 px-4 text-sm">
-            <Trash2 className="h-4 w-4 shrink-0" />
-            Wastage
-          </TabsTrigger>
+          {hasPermission('inventory.restock') && (
+            <TabsTrigger value="restock" className="!flex-none h-9 gap-2 px-4 text-sm">
+              <Truck className="h-4 w-4 shrink-0" />
+              Restock
+            </TabsTrigger>
+          )}
+          {hasPermission('inventory.adjust') && (
+            <TabsTrigger value="adjust" className="!flex-none h-9 gap-2 px-4 text-sm">
+              <Zap className="h-4 w-4 shrink-0" />
+              Adjust
+            </TabsTrigger>
+          )}
+          {hasPermission('inventory.wastage') && (
+            <TabsTrigger value="wastage" className="!flex-none h-9 gap-2 px-4 text-sm">
+              <Trash2 className="h-4 w-4 shrink-0" />
+              Wastage
+            </TabsTrigger>
+          )}
           <TabsTrigger value="movements" className="!flex-none h-9 gap-2 px-4 text-sm">
             <History className="h-4 w-4 shrink-0" />
             Movements
@@ -1610,25 +1618,33 @@ export default function InventoryPage() {
           <IngredientsTab outletId={outletId} />
         </TabsContent>
 
-        <TabsContent value="recipes">
-          <RecipesTab outletId={outletId} />
-        </TabsContent>
+        {hasPermission('menu.edit') && (
+          <TabsContent value="recipes">
+            <RecipesTab outletId={outletId} />
+          </TabsContent>
+        )}
 
         <TabsContent value="stock">
           <StockTab outletId={outletId} />
         </TabsContent>
 
-        <TabsContent value="restock">
-          <RestockTab outletId={outletId} />
-        </TabsContent>
+        {hasPermission('inventory.restock') && (
+          <TabsContent value="restock">
+            <RestockTab outletId={outletId} />
+          </TabsContent>
+        )}
 
-        <TabsContent value="adjust">
-          <AdjustmentTab outletId={outletId} />
-        </TabsContent>
+        {hasPermission('inventory.adjust') && (
+          <TabsContent value="adjust">
+            <AdjustmentTab outletId={outletId} />
+          </TabsContent>
+        )}
 
-        <TabsContent value="wastage">
-          <WastageTab outletId={outletId} />
-        </TabsContent>
+        {hasPermission('inventory.wastage') && (
+          <TabsContent value="wastage">
+            <WastageTab outletId={outletId} />
+          </TabsContent>
+        )}
 
         <TabsContent value="movements">
           <MovementsTab outletId={outletId} />

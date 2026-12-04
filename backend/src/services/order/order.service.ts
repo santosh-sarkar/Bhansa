@@ -3,6 +3,7 @@ import { Prisma, type SessionStatus } from '@prisma/client';
 import { AppError } from '@/errors/AppError';
 import { prisma } from '@/lib/prisma';
 import { getAccessibleOutletIds, type StaffActor, getActorRoleCode } from '@/services/staff/access';
+import { deductStockForOrder } from '@/services/inventory/stock-deduction.service';
 
 function formatDecimal(d: Prisma.Decimal): string {
   return d.toFixed(2);
@@ -258,6 +259,24 @@ export async function confirmOrder(actor: StaffActor, orderId: string) {
 export async function rejectOrder(actor: StaffActor, orderId: string, reason: string) {
   if (!reason || reason.trim().length === 0) {
     throw new AppError('VALIDATION_ERROR', 'Rejection reason is required', 400);
+  }
+
+  // Rejection is only valid while the order is awaiting confirmation.
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: { status: true },
+  });
+
+  if (!order) {
+    throw new AppError('NOT_FOUND', 'Order not found', 404);
+  }
+
+  if (order.status !== 'pending_confirmation') {
+    throw new AppError(
+      'INVALID_STATE_TRANSITION',
+      `Cannot reject an order in ${order.status} status`,
+      400,
+    );
   }
 
   const role = await getActorRoleCode(actor.id, actor.outletId ?? null);
@@ -815,6 +834,21 @@ export async function createStaffOrder(
           },
         },
       });
+
+      // Staff orders are auto-confirmed to 'placed', so deduct stock here in
+      // the same way the pending_confirmation -> placed transition does.
+      await deductStockForOrder(
+        tx,
+        order.id,
+        table.outlet_id,
+        order.items.map((item) => ({
+          id: item.id,
+          menu_item_id: item.menu_item_id,
+          quantity: item.quantity,
+          item_name: item.item_name,
+        })),
+        actor.id,
+      );
 
       return order;
     },

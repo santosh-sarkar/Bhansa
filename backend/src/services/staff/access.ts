@@ -78,9 +78,9 @@ export async function getManageableOutletIds(actor: {
  * `outlet_id = NULL` makes the caller organization-wide (Owner).
  * Used for listing outlets the user can access.
  */
-export async function getAccessibleOutletIds(
-  actor: StaffActor,
-): Promise<{ organizationWide: boolean; outletIds: string[] }> {
+export async function getAccessibleOutletIds(actor: {
+  id: string;
+}): Promise<{ organizationWide: boolean; outletIds: string[] }> {
   const assignments = await prisma.staffAssignment.findMany({
     where: { user_id: actor.id },
     select: { outlet_id: true },

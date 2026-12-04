@@ -7,6 +7,14 @@ import {
 } from '@/services/staff/access';
 import type { Prisma } from '@prisma/client';
 
+/**
+ * Stock is considered low when it is out of stock (zero or negative) or when
+ * it has reached a configured low threshold. A threshold of 0 disables alerts.
+ */
+function isLowStock(quantity: number, threshold: number): boolean {
+  return quantity <= 0 || (threshold > 0 && quantity <= threshold);
+}
+
 export interface OutletStockListItem {
   outlet_id: string;
   ingredient_id: string;
@@ -98,17 +106,11 @@ export async function listOutletStock(
   // Apply is_low filter in memory
   let filteredItems = allItems;
   if (filters.is_low !== undefined) {
-    if (filters.is_low) {
-      filteredItems = allItems.filter(
-        (item) =>
-          Number(item.quantity) <= Number(item.low_threshold) && Number(item.low_threshold) > 0,
-      );
-    } else {
-      filteredItems = allItems.filter(
-        (item) =>
-          Number(item.low_threshold) === 0 || Number(item.quantity) > Number(item.low_threshold),
-      );
-    }
+    filteredItems = allItems.filter((item) =>
+      filters.is_low
+        ? isLowStock(Number(item.quantity), Number(item.low_threshold))
+        : !isLowStock(Number(item.quantity), Number(item.low_threshold)),
+    );
   }
 
   // Apply pagination
@@ -125,7 +127,7 @@ export async function listOutletStock(
       ingredient_unit: item.ingredient.unit,
       quantity: item.quantity,
       low_threshold: item.low_threshold,
-      is_low: Number(item.quantity) <= Number(item.low_threshold) && Number(item.low_threshold) > 0,
+      is_low: isLowStock(Number(item.quantity), Number(item.low_threshold)),
       updated_at: item.updated_at,
     })),
     total: filteredItems.length,
@@ -206,8 +208,7 @@ export async function getOutletStock(
     ingredient_unit: stock.ingredient.unit,
     quantity: stock.quantity,
     low_threshold: stock.low_threshold,
-    is_low:
-      Number(stock.quantity) <= Number(stock.low_threshold) && Number(stock.low_threshold) > 0,
+    is_low: isLowStock(Number(stock.quantity), Number(stock.low_threshold)),
     updated_at: stock.updated_at,
     movements: movements.map((m) => ({
       id: m.id,
@@ -301,8 +302,7 @@ export async function updateLowThreshold(
     ingredient_unit: stock.ingredient.unit,
     quantity: stock.quantity,
     low_threshold: stock.low_threshold,
-    is_low:
-      Number(stock.quantity) <= Number(stock.low_threshold) && Number(stock.low_threshold) > 0,
+    is_low: isLowStock(Number(stock.quantity), Number(stock.low_threshold)),
     updated_at: stock.updated_at,
   };
 }
@@ -388,8 +388,7 @@ export async function bulkUpdateLowThreshold(
         ingredient_unit: stock.ingredient.unit,
         quantity: stock.quantity,
         low_threshold: stock.low_threshold,
-        is_low:
-          Number(stock.quantity) <= Number(stock.low_threshold) && Number(stock.low_threshold) > 0,
+        is_low: isLowStock(Number(stock.quantity), Number(stock.low_threshold)),
         updated_at: stock.updated_at,
       });
     }

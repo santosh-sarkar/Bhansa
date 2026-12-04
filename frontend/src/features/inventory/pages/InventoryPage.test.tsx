@@ -6,9 +6,13 @@ import { useAuthStore } from '@/store/authStore'
 import * as inventoryApi from '@/features/inventory/services/inventory.api'
 import type { User } from '@/store/authStore'
 
-const apiMocks = vi.hoisted(() => ({ get: vi.fn() }))
+const menuApiMocks = vi.hoisted(() => ({ fetchMenuItems: vi.fn() }))
 
-vi.mock('@/lib/apiClient', () => ({ api: apiMocks }))
+vi.mock('@/lib/apiClient', () => ({ api: { get: vi.fn() } }))
+
+vi.mock('@/features/menu/services/menu.api', () => ({
+  fetchMenuItems: menuApiMocks.fetchMenuItems,
+}))
 
 vi.mock('@/features/inventory/services/inventory.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/inventory/services/inventory.api')>()
@@ -56,6 +60,10 @@ function renderInventoryPage() {
 describe('InventoryPage actions', () => {
   beforeEach(() => {
     useAuthStore.setState({ user: testUser })
+    menuApiMocks.fetchMenuItems.mockResolvedValue({
+      data: [],
+      meta: { page: 1, limit: 100, total: 0, totalPages: 0 },
+    })
     globalThis.ResizeObserver = class {
       observe() {}
       unobserve() {}
@@ -96,16 +104,12 @@ describe('InventoryPage actions', () => {
   })
 
   it('loads ingredients and submits the Add Recipe Ingredient dialog', async () => {
-    apiMocks.get.mockResolvedValue({
-      data: {
-        categories: [{
-          items: [{
-            id: '00000000-0000-4000-8000-000000000006',
-            name: 'Tomato Soup',
-            isActive: true,
-          }],
-        }],
-      },
+    menuApiMocks.fetchMenuItems.mockResolvedValue({
+      data: [{
+        id: '00000000-0000-4000-8000-000000000006',
+        name: 'Tomato Soup',
+      }],
+      meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
     })
     vi.spyOn(inventoryApi, 'fetchRecipeItems').mockResolvedValue([])
     const createRecipeItem = vi.spyOn(inventoryApi, 'createRecipeItem').mockResolvedValue({
@@ -134,6 +138,26 @@ describe('InventoryPage actions', () => {
       { ingredientId: '00000000-0000-4000-8000-000000000001', quantity: '0.5' },
     ))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('shows out of stock when quantity is zero', async () => {
+    vi.spyOn(inventoryApi, 'fetchOutletStock').mockResolvedValue({
+      data: [{
+        outletId: '00000000-0000-4000-8000-000000000004',
+        ingredientId: '00000000-0000-4000-8000-000000000001',
+        ingredientName: 'Tomato',
+        ingredientUnit: 'kg',
+        quantity: '0',
+        lowThreshold: '0',
+        isLow: false,
+      }],
+      meta: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    })
+
+    renderInventoryPage()
+    fireEvent.click(await screen.findByRole('tab', { name: /^Stock$/i }))
+
+    expect(await screen.findByText('Out of Stock')).not.toBeNull()
   })
 
   it.each([

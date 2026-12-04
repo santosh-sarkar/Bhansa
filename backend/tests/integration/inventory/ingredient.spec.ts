@@ -23,6 +23,8 @@ describe('Ingredient CRUD', () => {
   let ownerAApi: TenantApi;
   let managerASession: TenantSession;
   let managerAApi: TenantApi;
+  let kitchenASession: TenantSession;
+  let kitchenAApi: TenantApi;
   let waiterASession: TenantSession;
   let waiterAApi: TenantApi;
 
@@ -39,10 +41,12 @@ describe('Ingredient CRUD', () => {
     // Create sessions
     ownerASession = await createSession(tenantA.users.owner, tenantA.outlet.id);
     managerASession = await createSession(tenantA.users.manager, tenantA.outlet.id);
+    kitchenASession = await createSession(tenantA.users.kitchen, tenantA.outlet.id);
     waiterASession = await createSession(tenantA.users.waiter, tenantA.outlet.id);
 
     ownerAApi = tenantApi(app, ownerASession);
     managerAApi = tenantApi(app, managerASession);
+    kitchenAApi = tenantApi(app, kitchenASession);
     waiterAApi = tenantApi(app, waiterASession);
   });
 
@@ -70,6 +74,14 @@ describe('Ingredient CRUD', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
+    });
+
+    it('kitchen with inventory.view can list ingredients', async () => {
+      const res = await kitchenAApi.get('/api/v1/inventory/ingredients');
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(Array.isArray(res.body.data.ingredients)).toBe(true);
     });
 
     it('rejects waiter without inventory.manage permission', async () => {

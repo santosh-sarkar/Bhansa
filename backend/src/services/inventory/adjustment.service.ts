@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { AppError } from '@/errors/AppError';
 import { prisma } from '@/lib/prisma';
 import { getAccessibleOutletIds, type StaffActor } from '@/services/staff/access';
+import { updateAutoUnavailableForIngredient } from '@/services/inventory/auto-unavailable.service';
 
 export interface AdjustmentResult {
   outlet_id: string;
@@ -119,6 +120,14 @@ export async function recordAdjustment(
         performed_by: actor.id,
       },
     });
+
+    // Keep menu item availability in sync with the corrected stock level
+    await updateAutoUnavailableForIngredient(
+      tx,
+      outletId,
+      input.ingredient_id,
+      Number(quantityAfter),
+    );
 
     return {
       movement,
@@ -250,6 +259,14 @@ export async function recordWastage(
         performed_by: actor.id,
       },
     });
+
+    // Keep menu item availability in sync with the reduced stock level
+    await updateAutoUnavailableForIngredient(
+      tx,
+      outletId,
+      input.ingredient_id,
+      Number(quantityAfter),
+    );
 
     return {
       movement,

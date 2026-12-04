@@ -413,4 +413,93 @@ describe('Stock Adjustment and Wastage', () => {
       expect(res.body.success).toBe(false);
     });
   });
+
+  describe('menu availability follows stock mutations', () => {
+    let availabilityIngredientId: string;
+    let availabilityMenuItemId: string;
+
+    const getAutoUnavailable = async (): Promise<boolean | undefined> => {
+      const override = await prisma.menuItemOutletOverride.findUnique({
+        where: {
+          menu_item_id_outlet_id: {
+            menu_item_id: availabilityMenuItemId,
+            outlet_id: tenantA.outlet.id,
+          },
+        },
+        select: { auto_unavailable: true },
+      });
+      return override?.auto_unavailable;
+    };
+
+    beforeAll(async () => {
+      const ingredient = await prisma.ingredient.create({
+        data: {
+          organization_id: tenantA.organization.id,
+          name: 'Availability Test Item',
+          unit: 'kg',
+        },
+      });
+      availabilityIngredientId = ingredient.id;
+
+      await prisma.outletStock.create({
+        data: {
+          outlet_id: tenantA.outlet.id,
+          ingredient_id: availabilityIngredientId,
+          quantity: 1,
+          low_threshold: 0,
+        },
+      });
+
+      const category = await prisma.menuCategory.create({
+        data: {
+          organization_id: tenantA.organization.id,
+          name: 'Availability Category',
+          sort_order: 99,
+        },
+      });
+
+      const menuItem = await prisma.menuItem.create({
+        data: {
+          organization_id: tenantA.organization.id,
+          category_id: category.id,
+          name: 'Availability Dish',
+          base_price: 100,
+          is_active: true,
+        },
+      });
+      availabilityMenuItemId = menuItem.id;
+
+      await prisma.recipeItem.create({
+        data: {
+          menu_item_id: availabilityMenuItemId,
+          ingredient_id: availabilityIngredientId,
+          quantity: 1,
+        },
+      });
+    });
+
+    it('wastage disables the menu item and an adjustment re-enables it', async () => {
+      const wastage = await ownerAApi
+        .post(`/api/v1/inventory/outlets/${tenantA.outlet.id}/stock/wastage`)
+        .send({
+          ingredient_id: availabilityIngredientId,
+          quantity: '1',
+          reason: 'Spoiled',
+        });
+
+      expect(wastage.status).toBe(201);
+      expect(await getAutoUnavailable()).toBe(true);
+
+      const adjustment = await ownerAApi
+        .post(`/api/v1/inventory/outlets/${tenantA.outlet.id}/stock/adjust`)
+        .send({
+          ingredient_id: availabilityIngredientId,
+          quantity: '1',
+          reason: 'Count correction',
+        });
+
+      expect(adjustment.status).toBe(201);
+      expect(await getAutoUnavailable()).toBe(false);
+    });
+  });
 });
