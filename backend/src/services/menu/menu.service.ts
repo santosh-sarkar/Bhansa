@@ -552,6 +552,13 @@ export async function listMenuItems(
         _count: {
           select: { options: true, outletOverrides: true },
         },
+        category: {
+          select: {
+            id: true,
+            name: true,
+            is_active: true,
+          },
+        },
       },
       orderBy: [{ category_id: 'asc' }, { sort_order: 'asc' }],
       skip: (filters.page - 1) * filters.limit,

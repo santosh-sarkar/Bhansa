@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -59,6 +59,21 @@ export function CategoryDialog({ categories }: CategoryDialogProps) {
       displayOrder: editingCategory?.displayOrder ?? 0,
     },
   })
+
+  // Reset form when editing category changes
+  useEffect(() => {
+    if (isEditing && editingCategory) {
+      reset({
+        name: editingCategory.name ?? '',
+        displayOrder: editingCategory.displayOrder ?? 0,
+      })
+    } else if (!isEditing) {
+      reset({
+        name: '',
+        displayOrder: 0,
+      })
+    }
+  }, [isEditing, editingCategory, reset])
 
   const onSubmit = (data: CategoryForm) => {
     mutation.mutate(data)

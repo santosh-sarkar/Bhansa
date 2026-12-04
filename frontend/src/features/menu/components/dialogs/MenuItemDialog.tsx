@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -73,6 +73,33 @@ export function MenuItemDialog({ categories }: MenuItemDialogProps) {
   })
 
   const categoryIdValue = watch('categoryId') ?? ''
+
+  // Reset form when editing item changes
+  useEffect(() => {
+    if (isEditing && editingItem) {
+      reset({
+        categoryId: editingItem.categoryId ?? categories[0]?.id ?? '',
+        name: editingItem.name ?? '',
+        description: editingItem.description ?? '',
+        price: editingItem.price ?? 0,
+        imageUrl: editingItem.imageUrl ?? '',
+        isVegetarian: editingItem.isVegetarian ?? false,
+        displayOrder: editingItem.displayOrder ?? 0,
+      })
+      setImagePreview(editingItem.imageUrl ?? null)
+    } else if (!isEditing) {
+      reset({
+        categoryId: categories[0]?.id ?? '',
+        name: '',
+        description: '',
+        price: 0,
+        imageUrl: '',
+        isVegetarian: false,
+        displayOrder: 0,
+      })
+      setImagePreview(null)
+    }
+  }, [isEditing, editingItem, categories, reset, setImagePreview])
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]

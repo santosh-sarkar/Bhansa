@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,7 +53,7 @@ export function OptionDialog() {
     onError: (err: Error) => setError(err.message),
   })
 
-  const { register, handleSubmit, formState: { errors }, watch, setValue } = useForm<OptionForm>({
+  const { register, handleSubmit, formState: { errors }, watch, setValue, reset } = useForm<OptionForm>({
     resolver: zodResolver(optionSchema),
     defaultValues: {
       name: editingOption?.option.name ?? '',
@@ -62,6 +62,25 @@ export function OptionDialog() {
       isActive: editingOption?.option.isActive ?? true,
     },
   })
+
+  // Reset form when editing option changes
+  useEffect(() => {
+    if (isEditing && editingOption) {
+      reset({
+        name: editingOption.option.name ?? '',
+        kind: editingOption.option.kind ?? 'variant',
+        priceDelta: editingOption.option.priceDelta ?? 0,
+        isActive: editingOption.option.isActive ?? true,
+      })
+    } else if (!isEditing) {
+      reset({
+        name: '',
+        kind: 'variant',
+        priceDelta: 0,
+        isActive: true,
+      })
+    }
+  }, [isEditing, editingOption, reset])
 
   const kindValue = watch('kind') ?? 'variant'
 
