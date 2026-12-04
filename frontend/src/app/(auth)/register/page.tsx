@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useForm } from 'react-hook-form'
@@ -15,6 +15,16 @@ import { routes } from '@/config/routes'
 import { api } from '@/lib/apiClient'
 import { Loader2, Mail, Lock, User, Building, AlertCircle, CheckCircle } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50)
+}
 
 const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -53,6 +63,7 @@ export default function RegisterPage() {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
@@ -66,8 +77,21 @@ export default function RegisterPage() {
     },
   })
 
-  // eslint-disable-next-line react-hooks/incompatible-library, @typescript-eslint/no-unused-vars
   const organizationName = watch('organizationName')
+
+  // Auto-generate slug from organization name
+  const generateSlug = useCallback((name: string) => {
+    const slug = slugify(name)
+    if (slug.length >= 2) {
+      setValue('organizationSlug', slug, { shouldValidate: true })
+    }
+  }, [setValue])
+
+  useEffect(() => {
+    if (organizationName) {
+      generateSlug(organizationName)
+    }
+  }, [organizationName, generateSlug])
 
   const onSubmit = async (data: RegisterForm) => {
     setIsLoading(true)
@@ -203,6 +227,7 @@ export default function RegisterPage() {
           <Label htmlFor="organizationSlug">URL Slug</Label>
           <p className="text-xs text-muted-foreground">
             Your restaurant&apos;s URL: app.bansa.com/<strong>your-slug</strong>
+            <span className="ml-2 text-green-600 text-[10px] font-medium">Auto-generated</span>
           </p>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -212,9 +237,10 @@ export default function RegisterPage() {
               id="organizationSlug"
               type="text"
               placeholder="bansa-kitchen"
-              className="pl-36"
+              className="pl-36 bg-muted/50"
               {...register('organizationSlug')}
               disabled={isLoading}
+              readOnly
               aria-invalid={!!errors.organizationSlug}
               aria-describedby={errors.organizationSlug ? 'orgSlug-error' : undefined}
             />
