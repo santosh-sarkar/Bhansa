@@ -48,6 +48,14 @@ export interface IngredientListResponse {
   }
 }
 
+interface RawIngredientsPage {
+  ingredients: Ingredient[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
 export interface CreateIngredientInput {
   name: string
   unit: string
@@ -74,10 +82,19 @@ export async function fetchIngredients(params?: {
   if (params?.isActive !== undefined) searchParams.set('is_active', params.isActive.toString())
   if (params?.search) searchParams.set('search', params.search)
 
-  const result = await api.get<Ingredient[]>(`/inventory/ingredients?${searchParams.toString()}`, { outletId })
+  const result = await api.get<RawIngredientsPage>(`/inventory/ingredients?${searchParams.toString()}`, { outletId })
   if (result.error) throw new Error(result.error.message)
-  if (!result.pagination) throw new Error('Ingredient response did not include pagination')
-  return { data: fromBackend<Ingredient[]>(result.data), meta: result.pagination }
+  if (!result.data?.ingredients) throw new Error('Unexpected ingredient response')
+
+  return {
+    data: fromBackend<Ingredient[]>(result.data.ingredients),
+    meta: {
+      page: result.data.page,
+      limit: result.data.limit,
+      total: result.data.total,
+      totalPages: result.data.totalPages,
+    },
+  }
 }
 
 export async function fetchIngredient(id: string): Promise<Ingredient> {

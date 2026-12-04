@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,7 +32,6 @@ import {
   Card,
   CardHeader,
   CardTitle,
-  CardDescription,
   CardContent,
 } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -87,7 +86,7 @@ import {
   type RecipeItem,
   type MovementType,
 } from '@/features/inventory/services/inventory.api'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
@@ -222,7 +221,7 @@ function IngredientsTab({ outletId }: { outletId: string }) {
   const [page, setPage] = useState(1)
   const [isActiveFilter, setIsActiveFilter] = useState<'all' | 'true' | 'false'>('all')
 
-  const { data: ingredientsData, isLoading } = useQuery({
+  const { data: ingredientsData, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['ingredients', outletId, 'list', search, page, isActiveFilter],
     queryFn: () => fetchIngredients({
       page,
@@ -238,11 +237,12 @@ function IngredientsTab({ outletId }: { outletId: string }) {
   const totalPages = ingredientsData?.meta?.totalPages ?? 1
 
   // Create mutation
-  const createDialogRef = useRef<HTMLDialogElement | null>(null)
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const createForm = useForm<CreateIngredientForm>({
     resolver: zodResolver(createIngredientSchema),
     defaultValues: { name: '', unit: '', defaultCost: '', isActive: true },
   })
+  const createIsActive = useWatch({ control: createForm.control, name: 'isActive' })
 
   const createMutation = useMutation({
     mutationFn: (data: CreateIngredientForm) => createIngredient({
@@ -254,7 +254,7 @@ function IngredientsTab({ outletId }: { outletId: string }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ingredients'] })
       createForm.reset()
-      createDialogRef.current?.close()
+      setIsCreateDialogOpen(false)
     },
     onError: (err: Error) => alert(err.message),
   })
@@ -265,6 +265,7 @@ function IngredientsTab({ outletId }: { outletId: string }) {
     resolver: zodResolver(updateIngredientSchema),
     defaultValues: { name: '', unit: '', defaultCost: '', isActive: true },
   })
+  const updateIsActive = useWatch({ control: updateForm.control, name: 'isActive' })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateIngredientForm }) => updateIngredient(id, data),
@@ -290,7 +291,7 @@ function IngredientsTab({ outletId }: { outletId: string }) {
 
   const openCreateDialog = () => {
     createForm.reset()
-    createDialogRef.current?.showModal()
+    setIsCreateDialogOpen(true)
   }
 
   const openEditDialog = (ingredient: Ingredient) => {
@@ -346,6 +347,16 @@ function IngredientsTab({ outletId }: { outletId: string }) {
                 <Skeleton key={i} className="h-12" />
               ))}
             </div>
+          ) : isError ? (
+            <Alert variant="destructive">
+              <AlertDescription className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <span>{error instanceof Error ? error.message : 'Failed to load ingredients.'}</span>
+                <Button variant="outline" size="sm" onClick={() => refetch()}>
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
           ) : ingredients.length === 0 ? (
             <div className="text-center py-8">
               <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
@@ -430,7 +441,11 @@ function IngredientsTab({ outletId }: { outletId: string }) {
       </Card>
 
       {/* Create Dialog */}
-      <Dialog open={createForm.formState.isSubmitting || false} onOpenChange={createForm.formState.isSubmitting ? () => {} : (open) => { if (!open) createForm.reset(); }}>
+      <Dialog open={isCreateDialogOpen} onOpenChange={(open) => {
+        if (createMutation.isPending) return
+        setIsCreateDialogOpen(open)
+        if (!open) createForm.reset()
+      }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add Ingredient</DialogTitle>
@@ -459,7 +474,7 @@ function IngredientsTab({ outletId }: { outletId: string }) {
               <div>
                 <Label htmlFor="isActive">Status</Label>
                 <Select
-                  value={createForm.watch('isActive')?.toString() ?? 'true'}
+                  value={createIsActive.toString()}
                   onValueChange={(v: string | null) => createForm.setValue('isActive', (v ?? 'true') === 'true')}
                 >
                   <SelectTrigger>
@@ -472,16 +487,19 @@ function IngredientsTab({ outletId }: { outletId: string }) {
                 </Select>
               </div>
             </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => {
+                createForm.reset()
+                setIsCreateDialogOpen(false)
+              }} disabled={createMutation.isPending}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={createMutation.isPending}>
+                {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+                Create
+              </Button>
+            </DialogFooter>
           </form>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => createForm.formState.isSubmitting && createForm.reset()}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
-              Create
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -515,7 +533,7 @@ function IngredientsTab({ outletId }: { outletId: string }) {
               <div>
                 <Label htmlFor="edit-isActive">Status</Label>
                 <Select
-                  value={updateForm.watch('isActive')?.toString() ?? 'true'}
+                  value={updateIsActive?.toString() ?? 'true'}
                   onValueChange={(v: string | null) => updateForm.setValue('isActive', (v ?? 'true') === 'true')}
                 >
                   <SelectTrigger>
@@ -528,16 +546,16 @@ function IngredientsTab({ outletId }: { outletId: string }) {
                 </Select>
               </div>
             </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditingIngredient(null)} disabled={updateMutation.isPending}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={updateMutation.isPending}>
+                {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+                Save
+              </Button>
+            </DialogFooter>
           </form>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingIngredient(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={updateMutation.isPending}>
-              {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle className="h-4 w-4 mr-2" />}
-              Save
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
@@ -549,6 +567,7 @@ function IngredientsTab({ outletId }: { outletId: string }) {
 function RecipesTab({ outletId }: { outletId: string }) {
   const queryClient = useQueryClient()
   const { hasPermission } = useAuthStore()
+  const { data: ingredients = [] } = useInventoryIngredientOptions(outletId)
 
   const [menuItemId, setMenuItemId] = useState('')
   const { data: menuItems = [] } = useQuery({
@@ -575,18 +594,19 @@ function RecipesTab({ outletId }: { outletId: string }) {
   const recipeItems = recipeData ?? []
 
   // Add mutation
-  const addDialogRef = useRef<HTMLDialogElement>(null)
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const addForm = useForm<RecipeItemForm>({
     resolver: zodResolver(recipeItemSchema),
     defaultValues: { ingredientId: '', quantity: '' },
   })
+  const addIngredientId = useWatch({ control: addForm.control, name: 'ingredientId' })
 
   const addMutation = useMutation({
     mutationFn: (data: RecipeItemForm) => createRecipeItem(menuItemId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['recipe', outletId, menuItemId] })
       addForm.reset()
-      addDialogRef.current?.close()
+      setIsAddDialogOpen(false)
     },
     onError: (err: Error) => alert(err.message),
   })
@@ -622,7 +642,7 @@ function RecipesTab({ outletId }: { outletId: string }) {
 
   const openAddDialog = () => {
     addForm.reset()
-    addDialogRef.current?.showModal()
+    setIsAddDialogOpen(true)
   }
 
   const openEditDialog = (item: RecipeItem) => {
@@ -732,7 +752,11 @@ function RecipesTab({ outletId }: { outletId: string }) {
           </Card>
 
           {/* Add Dialog */}
-          <Dialog open={addForm.formState.isSubmitting || false} onOpenChange={addForm.formState.isSubmitting ? () => {} : (open) => { if (!open) addForm.reset(); }}>
+          <Dialog open={isAddDialogOpen} onOpenChange={(open) => {
+            if (addMutation.isPending) return
+            setIsAddDialogOpen(open)
+            if (!open) addForm.reset()
+          }}>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Add Recipe Ingredient</DialogTitle>
@@ -742,14 +766,18 @@ function RecipesTab({ outletId }: { outletId: string }) {
                 <div>
                   <Label htmlFor="ingredientId">Ingredient *</Label>
                   <Select
-                    value={addForm.watch('ingredientId')}
+                    value={addIngredientId}
                     onValueChange={(v: string | null) => addForm.setValue('ingredientId', v ?? '')}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select ingredient..." />
                     </SelectTrigger>
                     <SelectContent>
-                      {/* Would need to fetch ingredients here - simplified for now */}
+                      {ingredients.map((ingredient) => (
+                        <SelectItem key={ingredient.id} value={ingredient.id}>
+                          {ingredient.name} ({ingredient.unit})
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   {addForm.formState.errors.ingredientId && (
@@ -763,16 +791,19 @@ function RecipesTab({ outletId }: { outletId: string }) {
                     <p className="text-sm text-destructive">{addForm.formState.errors.quantity.message}</p>
                   )}
                 </div>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => {
+                    addForm.reset()
+                    setIsAddDialogOpen(false)
+                  }} disabled={addMutation.isPending}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={addMutation.isPending || ingredients.length === 0}>
+                    {addMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+                    Add
+                  </Button>
+                </DialogFooter>
               </form>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => addForm.formState.isSubmitting && addForm.reset()}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={addMutation.isPending}>
-                  {addMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
-                  Add
-                </Button>
-              </DialogFooter>
             </DialogContent>
           </Dialog>
 
@@ -791,16 +822,16 @@ function RecipesTab({ outletId }: { outletId: string }) {
                     <p className="text-sm text-destructive">{updateForm.formState.errors.quantity.message}</p>
                   )}
                 </div>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setEditingRecipeItem(null)} disabled={updateMutation.isPending}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={updateMutation.isPending}>
+                    {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+                    Save
+                  </Button>
+                </DialogFooter>
               </form>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setEditingRecipeItem(null)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={updateMutation.isPending}>
-                  {updateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle className="h-4 w-4 mr-2" />}
-                  Save
-                </Button>
-              </DialogFooter>
             </DialogContent>
           </Dialog>
         </>
@@ -1012,11 +1043,12 @@ function RestockTab({ outletId }: { outletId: string }) {
   const { hasPermission } = useAuthStore()
   const { data: ingredients = [] } = useInventoryIngredientOptions(outletId)
 
-  const dialogRef = useRef<HTMLDialogElement>(null)
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
   const form = useForm<RestockForm>({
     resolver: zodResolver(restockSchema),
     defaultValues: { ingredientId: '', quantity: '', unitCost: '', supplier: '', reason: '' },
   })
+  const ingredientId = useWatch({ control: form.control, name: 'ingredientId' })
 
   const mutation = useMutation({
     mutationFn: (data: RestockForm) => recordRestock(outletId, data),
@@ -1024,7 +1056,7 @@ function RestockTab({ outletId }: { outletId: string }) {
       queryClient.invalidateQueries({ queryKey: ['outletStock'] })
       queryClient.invalidateQueries({ queryKey: ['movements'] })
       form.reset()
-      dialogRef.current?.close()
+      setIsDialogOpen(false)
     },
     onError: (err: Error) => alert(err.message),
   })
@@ -1033,7 +1065,7 @@ function RestockTab({ outletId }: { outletId: string }) {
 
   const openDialog = () => {
     form.reset()
-    dialogRef.current?.showModal()
+    setIsDialogOpen(true)
   }
 
   return (
@@ -1051,57 +1083,11 @@ function RestockTab({ outletId }: { outletId: string }) {
         )}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Restock Form</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 max-w-md">
-            <div>
-              <Label htmlFor="ingredientId">Ingredient *</Label>
-              <Select
-                value={form.watch('ingredientId')}
-                onValueChange={(v: string | null) => form.setValue('ingredientId', v ?? '')}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select ingredient..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {ingredients.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>{item.name} ({item.unit})</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {form.formState.errors.ingredientId && (
-                <p className="text-sm text-destructive">{form.formState.errors.ingredientId.message}</p>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="quantity">Quantity *</Label>
-                <Input id="quantity" {...form.register('quantity')} placeholder="e.g., 50" />
-                {form.formState.errors.quantity && (
-                  <p className="text-sm text-destructive">{form.formState.errors.quantity.message}</p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="unitCost">Unit Cost</Label>
-                <Input id="unitCost" type="number" step="0.0001" {...form.register('unitCost')} placeholder="0.00" />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="supplier">Supplier</Label>
-              <Input id="supplier" {...form.register('supplier')} placeholder="Supplier name" />
-            </div>
-            <div>
-              <Label htmlFor="reason">Reason</Label>
-              <Input id="reason" {...form.register('reason')} placeholder="Reason for restock" />
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Dialog open={form.formState.isSubmitting || false} onOpenChange={form.formState.isSubmitting ? () => {} : (open) => { if (!open) form.reset(); }}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => {
+        if (mutation.isPending) return
+        setIsDialogOpen(open)
+        if (!open) form.reset()
+      }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Record Restock</DialogTitle>
@@ -1111,7 +1097,7 @@ function RestockTab({ outletId }: { outletId: string }) {
             <div>
               <Label htmlFor="dialog-ingredientId">Ingredient *</Label>
               <Select
-                value={form.watch('ingredientId')}
+                value={ingredientId}
                 onValueChange={(v: string | null) => form.setValue('ingredientId', v ?? '')}
               >
                 <SelectTrigger>
@@ -1148,16 +1134,19 @@ function RestockTab({ outletId }: { outletId: string }) {
               <Label htmlFor="dialog-reason">Reason</Label>
               <Input id="dialog-reason" {...form.register('reason')} placeholder="Reason for restock" />
             </div>
-          </form>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => form.formState.isSubmitting && form.reset()}>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => {
+                form.reset()
+                setIsDialogOpen(false)
+              }} disabled={mutation.isPending}>
               Cancel
-            </Button>
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Truck className="h-4 w-4 mr-2" />}
-              Record
-            </Button>
-          </DialogFooter>
+              </Button>
+              <Button type="submit" disabled={mutation.isPending}>
+                {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Truck className="h-4 w-4 mr-2" />}
+                Record
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>
@@ -1171,11 +1160,12 @@ function AdjustmentTab({ outletId }: { outletId: string }) {
   const { hasPermission } = useAuthStore()
   const { data: ingredients = [] } = useInventoryIngredientOptions(outletId)
 
-  const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
   const form = useForm<AdjustmentForm>({
     resolver: zodResolver(adjustmentSchema),
     defaultValues: { ingredientId: '', quantity: '', unitCost: '', reason: '' },
   })
+  const ingredientId = useWatch({ control: form.control, name: 'ingredientId' })
 
   const mutation = useMutation({
     mutationFn: (data: AdjustmentForm) => recordAdjustment(outletId, data),
@@ -1183,13 +1173,13 @@ function AdjustmentTab({ outletId }: { outletId: string }) {
       queryClient.invalidateQueries({ queryKey: ['outletStock'] })
       queryClient.invalidateQueries({ queryKey: ['movements'] })
       form.reset()
-      dialogRef.current?.close()
+      setIsDialogOpen(false)
     },
     onError: (err: Error) => alert(err.message),
   })
 
   const handleSubmit = (data: AdjustmentForm) => mutation.mutate(data)
-  const openDialog = () => { form.reset(); dialogRef.current?.showModal() }
+  const openDialog = () => { form.reset(); setIsDialogOpen(true) }
 
   return (
     <div className="space-y-4">
@@ -1206,57 +1196,11 @@ function AdjustmentTab({ outletId }: { outletId: string }) {
         )}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Adjustment Form</CardTitle>
-          <CardDescription>Adjust stock quantity (positive or negative). Requires a reason.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 max-w-md">
-            <div>
-              <Label htmlFor="ingredientId">Ingredient *</Label>
-              <Select
-                value={form.watch('ingredientId')}
-                onValueChange={(v: string | null) => form.setValue('ingredientId', v ?? '')}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select ingredient..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {ingredients.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>{item.name} ({item.unit})</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {form.formState.errors.ingredientId && (
-                <p className="text-sm text-destructive">{form.formState.errors.ingredientId.message}</p>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="quantity">Quantity *</Label>
-                <Input id="quantity" {...form.register('quantity')} placeholder="e.g., -5 or +10" />
-                {form.formState.errors.quantity && (
-                  <p className="text-sm text-destructive">{form.formState.errors.quantity.message}</p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="unitCost">Unit Cost</Label>
-                <Input id="unitCost" type="number" step="0.0001" {...form.register('unitCost')} placeholder="0.00" />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="reason">Reason *</Label>
-              <Input id="reason" {...form.register('reason')} placeholder="Reason for adjustment" />
-              {form.formState.errors.reason && (
-                <p className="text-sm text-destructive">{form.formState.errors.reason.message}</p>
-              )}
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Dialog open={form.formState.isSubmitting || false} onOpenChange={form.formState.isSubmitting ? () => {} : (open) => { if (!open) form.reset(); }}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => {
+        if (mutation.isPending) return
+        setIsDialogOpen(open)
+        if (!open) form.reset()
+      }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Record Adjustment</DialogTitle>
@@ -1266,7 +1210,7 @@ function AdjustmentTab({ outletId }: { outletId: string }) {
             <div>
               <Label htmlFor="dialog-ingredientId">Ingredient *</Label>
               <Select
-                value={form.watch('ingredientId')}
+                value={ingredientId}
                 onValueChange={(v: string | null) => form.setValue('ingredientId', v ?? '')}
               >
                 <SelectTrigger>
@@ -1302,16 +1246,19 @@ function AdjustmentTab({ outletId }: { outletId: string }) {
                 <p className="text-sm text-destructive">{form.formState.errors.reason.message}</p>
               )}
             </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => {
+                form.reset()
+                setIsDialogOpen(false)
+              }} disabled={mutation.isPending}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={mutation.isPending}>
+                {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Minus className="h-4 w-4 mr-2" />}
+                Record
+              </Button>
+            </DialogFooter>
           </form>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => form.formState.isSubmitting && form.reset()}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Minus className="h-4 w-4 mr-2" />}
-              Record
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
@@ -1325,11 +1272,12 @@ function WastageTab({ outletId }: { outletId: string }) {
   const { hasPermission } = useAuthStore()
   const { data: ingredients = [] } = useInventoryIngredientOptions(outletId)
 
-  const dialogRef = useRef<HTMLDialogElement>(null)
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
   const form = useForm<WastageForm>({
     resolver: zodResolver(wastageSchema),
     defaultValues: { ingredientId: '', quantity: '', unitCost: '', reason: '' },
   })
+  const ingredientId = useWatch({ control: form.control, name: 'ingredientId' })
 
   const mutation = useMutation({
     mutationFn: (data: WastageForm) => recordWastage(outletId, data),
@@ -1337,13 +1285,13 @@ function WastageTab({ outletId }: { outletId: string }) {
       queryClient.invalidateQueries({ queryKey: ['outletStock'] })
       queryClient.invalidateQueries({ queryKey: ['movements'] })
       form.reset()
-      dialogRef.current?.close()
+      setIsDialogOpen(false)
     },
     onError: (err: Error) => alert(err.message),
   })
 
   const handleSubmit = (data: WastageForm) => mutation.mutate(data)
-  const openDialog = () => { form.reset(); dialogRef.current?.showModal() }
+  const openDialog = () => { form.reset(); setIsDialogOpen(true) }
 
   return (
     <div className="space-y-4">
@@ -1360,57 +1308,11 @@ function WastageTab({ outletId }: { outletId: string }) {
         )}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Wastage Form</CardTitle>
-          <CardDescription>Record stock wastage (positive quantity only). Requires a reason.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 max-w-md">
-            <div>
-              <Label htmlFor="ingredientId">Ingredient *</Label>
-              <Select
-                value={form.watch('ingredientId')}
-                onValueChange={(v: string | null) => form.setValue('ingredientId', v ?? '')}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select ingredient..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {ingredients.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>{item.name} ({item.unit})</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {form.formState.errors.ingredientId && (
-                <p className="text-sm text-destructive">{form.formState.errors.ingredientId.message}</p>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="quantity">Quantity *</Label>
-                <Input id="quantity" {...form.register('quantity')} placeholder="e.g., 5" />
-                {form.formState.errors.quantity && (
-                  <p className="text-sm text-destructive">{form.formState.errors.quantity.message}</p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="unitCost">Unit Cost</Label>
-                <Input id="unitCost" type="number" step="0.0001" {...form.register('unitCost')} placeholder="0.00" />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="reason">Reason *</Label>
-              <Input id="reason" {...form.register('reason')} placeholder="Reason for wastage" />
-              {form.formState.errors.reason && (
-                <p className="text-sm text-destructive">{form.formState.errors.reason.message}</p>
-              )}
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Dialog open={form.formState.isSubmitting || false} onOpenChange={form.formState.isSubmitting ? () => {} : (open) => { if (!open) form.reset(); }}>
+      <Dialog open={isDialogOpen} onOpenChange={(open) => {
+        if (mutation.isPending) return
+        setIsDialogOpen(open)
+        if (!open) form.reset()
+      }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Record Wastage</DialogTitle>
@@ -1420,7 +1322,7 @@ function WastageTab({ outletId }: { outletId: string }) {
             <div>
               <Label htmlFor="dialog-ingredientId">Ingredient *</Label>
               <Select
-                value={form.watch('ingredientId')}
+                value={ingredientId}
                 onValueChange={(v: string | null) => form.setValue('ingredientId', v ?? '')}
               >
                 <SelectTrigger>
@@ -1456,16 +1358,19 @@ function WastageTab({ outletId }: { outletId: string }) {
                 <p className="text-sm text-destructive">{form.formState.errors.reason.message}</p>
               )}
             </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => {
+                form.reset()
+                setIsDialogOpen(false)
+              }} disabled={mutation.isPending}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={mutation.isPending}>
+                {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Zap className="h-4 w-4 mr-2" />}
+                Record
+              </Button>
+            </DialogFooter>
           </form>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => form.formState.isSubmitting && form.reset()}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Zap className="h-4 w-4 mr-2" />}
-              Record
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
