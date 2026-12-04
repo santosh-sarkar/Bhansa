@@ -49,9 +49,9 @@ export function SummaryStats({ summary, isLoading }: SummaryStatsProps) {
   ]
 
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 ">
       {stats.map((stat) => (
-        <div key={stat.label} className="flex flex-col gap-1">
+        <div key={stat.label} className="flex flex-col gap-1 border rounded-lg bg-card p-6">
           <span className="text-sm text-muted-foreground">{stat.label}</span>
           <span className="font-heading text-3xl font-semibold tabular-nums">
             {stat.value}

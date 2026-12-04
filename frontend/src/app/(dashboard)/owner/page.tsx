@@ -104,7 +104,7 @@ export default function OwnerDashboard() {
       value: formatCurrency(stats?.revenue.total ?? 0),
       subtitle: 'Current day',
       icon: DollarSign,
-      color: 'text-green-600 bg-green-100',
+      color: 'text-green-600',
       href: routes.ownerAnalytics,
     },
     {
@@ -112,7 +112,7 @@ export default function OwnerDashboard() {
       value: stats?.orders.total ?? 0,
       subtitle: 'Current day',
       icon: ClipboardList,
-      color: 'text-blue-600 bg-blue-100',
+      color: 'text-blue-600 ',
       href: routes.ownerOrders,
     },
     {
@@ -120,7 +120,7 @@ export default function OwnerDashboard() {
       value: stats?.items.total_sold ?? 0,
       subtitle: 'Current day',
       icon: Utensils,
-      color: 'text-pink-600 bg-pink-100',
+      color: 'text-pink-600 ',
       href: routes.ownerAnalytics,
     },
     {
@@ -128,7 +128,7 @@ export default function OwnerDashboard() {
       value: lowStock?.length ?? 0,
       subtitle: 'Ingredients below threshold',
       icon: AlertTriangle,
-      color: lowStock?.length ? 'text-red-600 bg-red-100' : 'text-gray-600 bg-gray-100',
+      color: lowStock?.length ? 'text-red-600' : 'text-gray-600',
       href: routes.ownerInventory,
     },
   ]
@@ -157,7 +157,7 @@ export default function OwnerDashboard() {
           <Card key={stat.title} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => router.push(stat.href)}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground">{stat.title}</CardTitle>
-              <stat.icon className={`h-4 w-4 ${stat.color} rounded-lg p-1`} aria-hidden="true" />
+              <stat.icon className={`h-5 w-5 ${stat.color}`} aria-hidden="true" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">{stat.value}</div>

@@ -449,10 +449,12 @@ function InvitationsTable({
   invitations,
   isLoading,
   onRevoke,
+  statusFilter = "pending",
 }: {
   invitations: Invitation[];
   isLoading: boolean;
   onRevoke: (id: string) => void;
+  statusFilter?: string;
 }) {
   if (isLoading) {
     return (
@@ -495,10 +497,16 @@ function InvitationsTable({
     );
   }
 
-  if (invitations.length === 0) {
+  // Filter invitations by status (client-side fallback, API also filters)
+  const filteredInvitations = invitations.filter(
+    (inv) => statusFilter === "all" || inv.status === statusFilter,
+  );
+
+  if (filteredInvitations.length === 0) {
+    const label = statusFilter === "all" ? "invitations" : `${statusFilter} invitations`;
     return (
       <div className="text-center py-8 text-muted-foreground">
-        No pending invitations.
+        No {label} found.
       </div>
     );
   }
@@ -516,24 +524,24 @@ function InvitationsTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {invitations.map((inv) => (
+        {filteredInvitations.map((inv) => (
           <TableRow key={inv.id}>
-            <TableCell>{inv.email}</TableCell>
-            <TableCell>
+            <TableCell className="py-3">{inv.email}</TableCell>
+            <TableCell className="py-3">
               <Badge variant="secondary" className={roleColors[inv.role]}>
                 {inv.role.charAt(0).toUpperCase() + inv.role.slice(1)}
               </Badge>
             </TableCell>
-            <TableCell>{inv.outletName ?? "All Outlets"}</TableCell>
-            <TableCell>
+            <TableCell className="py-3">{inv.outletName ?? "All Outlets"}</TableCell>
+            <TableCell className="py-3">
               <Badge variant="secondary" className={statusColors[inv.status]}>
                 {inv.status.charAt(0).toUpperCase() + inv.status.slice(1)}
               </Badge>
             </TableCell>
-            <TableCell>
+            <TableCell className="py-3">
               {new Date(inv.expiresAt).toLocaleDateString()}
             </TableCell>
-            <TableCell className="text-right">
+            <TableCell className="py-3 text-right">
               {inv.status === "pending" && (
                 <Button
                   variant="ghost"
@@ -564,6 +572,7 @@ export default function StaffPage() {
     primaryRole === "owner" ? routes.ownerStaff : routes.managerStaff;
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [invitationStatusFilter, setInvitationStatusFilter] = useState<string>("pending");
   const [assignmentsStaff, setAssignmentsStaff] = useState<StaffMember | null>(
     null,
   );
@@ -599,8 +608,13 @@ export default function StaffPage() {
     error: invitationsError,
     refetch: refetchInvitations,
   } = useQuery({
-    queryKey: ["staff", "invitations"],
-    queryFn: () => fetchInvitations({ page: 1, limit: 50 }),
+    queryKey: ["staff", "invitations", invitationStatusFilter],
+    queryFn: () =>
+      fetchInvitations({
+        page: 1,
+        limit: 50,
+        status: invitationStatusFilter === "all" ? undefined : invitationStatusFilter,
+      }),
   });
 
   const { data: outletsData } = useQuery({
@@ -739,8 +753,23 @@ export default function StaffPage() {
 
       {/* Invitations */}
       <Card>
-        <CardHeader>
-          <CardTitle>Pending Invitations</CardTitle>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle>Invitations</CardTitle>
+          <Select
+            value={invitationStatusFilter}
+            onValueChange={(value) => setInvitationStatusFilter(value ?? "pending")}
+          >
+            <SelectTrigger className="w-[140px]">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="accepted">Accepted</SelectItem>
+              <SelectItem value="expired">Expired</SelectItem>
+              <SelectItem value="revoked">Revoked</SelectItem>
+            </SelectContent>
+          </Select>
         </CardHeader>
         <CardContent>
           {invitationsError && (
@@ -770,6 +799,7 @@ export default function StaffPage() {
                   revokeMutation.mutate(id);
                 }
               }}
+              statusFilter={invitationStatusFilter}
             />
           )}
         </CardContent>
