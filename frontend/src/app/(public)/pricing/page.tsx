@@ -132,12 +132,12 @@ export default function PricingPage() {
                 key={plan.name}
                 className={cn(
                   'relative flex flex-col',
-                  plan.popular && 'border-primary shadow-lg shadow-primary/10'
+                  plan.popular && 'border-primary shadow-lg shadow-primary/10 overflow-visible'
                 )}
               >
                 {plan.popular && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-primary text-primary-foreground text-sm font-medium">
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
+                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-primary text-primary-foreground text-sm font-medium whitespace-nowrap">
                       Most Popular
                     </span>
                   </div>
