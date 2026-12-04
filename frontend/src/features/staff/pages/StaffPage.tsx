@@ -1,11 +1,11 @@
-'use client'
+"use client";
 
-import { unstable_noStore } from 'next/cache'
-import { useEffect, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { unstable_noStore } from "next/cache";
+import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableHeader,
@@ -13,7 +13,7 @@ import {
   TableRow,
   TableHead,
   TableCell,
-} from '@/components/ui/table'
+} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -21,37 +21,41 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-} from '@/components/ui/dialog'
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-} from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+} from "@/components/ui/select";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Plus, User, Loader2, MoreHorizontal, Trash2, Edit, AlertTriangle, Building2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { useDeferredMenuAction } from '@/lib/use-deferred-menu-action'
-import { routes } from '@/config/routes'
-import { StaffAssignmentsDialog } from '@/features/staff/components/staff-assignments-dialog'
-import { useAuthStore } from '@/store/authStore'
-import { getPrimaryRole } from '@/lib/roleUtils'
+} from "@/components/ui/dropdown-menu";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Plus,
+  User,
+  Loader2,
+  MoreHorizontal,
+  Trash2,
+  Edit,
+  AlertTriangle,
+  Building2,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useDeferredMenuAction } from "@/lib/use-deferred-menu-action";
+import { routes } from "@/config/routes";
+import { StaffAssignmentsDialog } from "@/features/staff/components/staff-assignments-dialog";
+import { useAuthStore } from "@/store/authStore";
+import { getPrimaryRole } from "@/lib/roleUtils";
 import {
   fetchStaff,
   fetchInvitations,
@@ -62,39 +66,48 @@ import {
   type StaffMember,
   type Invitation,
   type CreateInvitationInput,
-} from '@/features/staff/services/staff.api'
+} from "@/features/staff/services/staff.api";
+import {
+  fetchOutlets,
+  type Outlet,
+} from "@/features/outlet/services/outlet.api";
 
 const roles = [
-  { value: 'manager', label: 'Manager' },
-  { value: 'waiter', label: 'Waiter' },
-  { value: 'kitchen', label: 'Kitchen' },
-] as const
+  { value: "manager", label: "Manager" },
+  { value: "waiter", label: "Waiter" },
+  { value: "kitchen", label: "Kitchen" },
+] as const;
 
 // Role badge styles using semantic CSS variables
 const roleColors: Record<string, string> = {
-  owner: 'bg-[var(--role-owner-bg)] text-[var(--role-owner)]',
-  manager: 'bg-[var(--role-manager-bg)] text-[var(--role-manager)]',
-  waiter: 'bg-[var(--role-waiter-bg)] text-[var(--role-waiter)]',
-  kitchen: 'bg-[var(--role-kitchen-bg)] text-[var(--role-kitchen)]',
-}
+  owner: "bg-[var(--role-owner-bg)] text-[var(--role-owner)]",
+  manager: "bg-[var(--role-manager-bg)] text-[var(--role-manager)]",
+  waiter: "bg-[var(--role-waiter-bg)] text-[var(--role-waiter)]",
+  kitchen: "bg-[var(--role-kitchen-bg)] text-[var(--role-kitchen)]",
+};
 
 // Status badge styles using semantic CSS variables
 const statusColors: Record<string, string> = {
-  pending: 'bg-[var(--invite-pending-bg)] text-[var(--invite-pending)]',
-  accepted: 'bg-[var(--invite-accepted-bg)] text-[var(--invite-accepted)]',
-  expired: 'bg-[var(--invite-expired-bg)] text-[var(--invite-expired)]',
-  revoked: 'bg-[var(--invite-revoked-bg)] text-[var(--invite-revoked)]',
-  active: 'bg-[var(--status-ready-bg)] text-[var(--status-ready)]',
-  inactive: 'bg-[var(--status-neutral-bg)] text-[var(--status-neutral)]',
-}
+  pending: "bg-[var(--invite-pending-bg)] text-[var(--invite-pending)]",
+  accepted: "bg-[var(--invite-accepted-bg)] text-[var(--invite-accepted)]",
+  expired: "bg-[var(--invite-expired-bg)] text-[var(--invite-expired)]",
+  revoked: "bg-[var(--invite-revoked-bg)] text-[var(--invite-revoked)]",
+  active: "bg-[var(--status-ready-bg)] text-[var(--status-ready)]",
+  inactive: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral)]",
+};
 
 function StaffTable({
   staff,
   isLoading,
   onAssignments,
   staffRoute,
-}: { staff: StaffMember[]; isLoading: boolean; onAssignments: (member: StaffMember) => void; staffRoute: string }) {
-  const { defer, handleOpenChangeComplete } = useDeferredMenuAction()
+}: {
+  staff: StaffMember[];
+  isLoading: boolean;
+  onAssignments: (member: StaffMember) => void;
+  staffRoute: string;
+}) {
+  const { defer, handleOpenChangeComplete } = useDeferredMenuAction();
 
   if (isLoading) {
     return (
@@ -112,27 +125,43 @@ function StaffTable({
         <TableBody>
           {[...Array(5)].map((_, i) => (
             <TableRow key={i}>
-              <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-40" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-32" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-40" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-24" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-24" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-20" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-16" />
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-    )
+    );
   }
 
   if (staff.length === 0) {
     return (
       <div className="text-center py-12">
         <User className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-        <h3 className="text-lg font-medium text-foreground mb-2">No staff members</h3>
-        <p className="text-muted-foreground">Invite your first team member to get started.</p>
+        <h3 className="text-lg font-medium text-foreground mb-2">
+          No staff members
+        </h3>
+        <p className="text-muted-foreground">
+          Invite your first team member to get started.
+        </p>
       </div>
-    )
+    );
   }
 
   return (
@@ -158,7 +187,9 @@ function StaffTable({
                   <Badge
                     key={a.id}
                     variant="secondary"
-                    className={cn(roleColors[a.role] ?? 'bg-gray-100 text-gray-800')}
+                    className={cn(
+                      roleColors[a.role] ?? "bg-gray-100 text-gray-800",
+                    )}
                   >
                     {a.role.charAt(0).toUpperCase() + a.role.slice(1)}
                   </Badge>
@@ -175,26 +206,47 @@ function StaffTable({
                     </Badge>
                   ))}
                 {member.assignments.some((a) => !a.outletId) && (
-                  <Badge variant="outline" className="text-xs">All Outlets</Badge>
+                  <Badge variant="outline" className="text-xs">
+                    All Outlets
+                  </Badge>
                 )}
               </div>
             </TableCell>
             <TableCell>
-              <Badge variant="secondary" className={cn(statusColors[member.isActive ? 'active' : 'inactive'])}>
-                {member.isActive ? 'Active' : 'Inactive'}
+              <Badge
+                variant="secondary"
+                className={cn(
+                  statusColors[member.isActive ? "active" : "inactive"],
+                )}
+              >
+                {member.isActive ? "Active" : "Inactive"}
               </Badge>
             </TableCell>
             <TableCell className="text-right">
               <DropdownMenu onOpenChangeComplete={handleOpenChangeComplete}>
-                <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Open actions menu" />}>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Open actions menu"
+                    />
+                  }
+                >
                   <MoreHorizontal className="h-4 w-4" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => window.location.href = `${staffRoute}/${member.id}`}>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      (window.location.href = `${staffRoute}/${member.id}`)
+                    }
+                  >
                     <Edit className="h-4 w-4 mr-2" />
                     View Details
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => defer(() => onAssignments(member))}>
+                  <DropdownMenuItem
+                    onClick={() => defer(() => onAssignments(member))}
+                  >
                     <Building2 className="h-4 w-4 mr-2" />
                     Assignments
                   </DropdownMenuItem>
@@ -202,8 +254,16 @@ function StaffTable({
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
                     onClick={() => {
-                      if (confirm(`Deactivate ${member.fullName}? This will revoke all their sessions.`)) {
-                        window.dispatchEvent(new CustomEvent('deactivate-staff', { detail: member.id }))
+                      if (
+                        confirm(
+                          `Deactivate ${member.fullName}? This will revoke all their sessions.`,
+                        )
+                      ) {
+                        window.dispatchEvent(
+                          new CustomEvent("deactivate-staff", {
+                            detail: member.id,
+                          }),
+                        );
                       }
                     }}
                   >
@@ -217,36 +277,50 @@ function StaffTable({
         ))}
       </TableBody>
     </Table>
-  )
+  );
 }
 
-function InviteDialog({ onSuccess }: { onSuccess: () => void }) {
-  const [isOpen, setIsOpen] = useState(false)
+function InviteDialog({
+  onSuccess,
+  accessibleOutletIds,
+  allOutlets,
+}: {
+  onSuccess: () => void;
+  accessibleOutletIds: string[];
+  allOutlets: Outlet[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
   const [formData, setFormData] = useState<CreateInvitationInput>({
-    email: '',
-    role: 'waiter',
+    email: "",
+    role: "waiter",
     outletId: undefined,
-  })
-  const [error, setError] = useState<string | null>(null)
-  const { getAccessibleOutletIds } = useAuthStore()
+  });
+  const [error, setError] = useState<string | null>(null);
 
   const mutation = useMutation({
     mutationFn: createInvitation,
     onSuccess: () => {
-      setIsOpen(false)
-      setFormData({ email: '', role: 'waiter', outletId: undefined })
-      setError(null)
-      onSuccess()
+      setIsOpen(false);
+      setFormData({ email: "", role: "waiter", outletId: undefined });
+      setError(null);
+      onSuccess();
     },
     onError: (err: Error) => setError(err.message),
-  })
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    mutation.mutate(formData)
-  }
+    e.preventDefault();
+    mutation.mutate(formData);
+  };
 
-  const outlets = getAccessibleOutletIds()
+  // Filter outlets to only those the user has access to
+  const outlets = allOutlets.filter((o) => accessibleOutletIds.includes(o.id));
+
+  // Create items for SelectValue to display labels
+  const outletItems = [
+    { value: "", label: "All Outlets (Owner only)" },
+    ...outlets.map((o) => ({ value: o.id, label: o.name })),
+  ];
 
   return (
     <>
@@ -260,7 +334,8 @@ function InviteDialog({ onSuccess }: { onSuccess: () => void }) {
           <DialogHeader>
             <DialogTitle>Invite Staff Member</DialogTitle>
             <DialogDescription>
-              Enter their email and assign a role. They&apos;ll receive an invitation email.
+              Enter their email and assign a role. They&apos;ll receive an
+              invitation email.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit}>
@@ -272,7 +347,9 @@ function InviteDialog({ onSuccess }: { onSuccess: () => void }) {
                   type="email"
                   placeholder="staff@restaurant.com"
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, email: e.target.value })
+                  }
                   required
                   disabled={mutation.isPending}
                 />
@@ -281,7 +358,12 @@ function InviteDialog({ onSuccess }: { onSuccess: () => void }) {
                 <Label htmlFor="role">Role</Label>
                 <Select
                   value={formData.role}
-                  onValueChange={(value) => setFormData({ ...formData, role: value as CreateInvitationInput['role'] })}
+                  onValueChange={(value) =>
+                    setFormData({
+                      ...formData,
+                      role: value as CreateInvitationInput["role"],
+                    })
+                  }
                   disabled={mutation.isPending}
                 >
                   <SelectTrigger>
@@ -296,26 +378,39 @@ function InviteDialog({ onSuccess }: { onSuccess: () => void }) {
                   </SelectContent>
                 </Select>
               </div>
-              {(formData.role === 'manager' || formData.role === 'waiter' || formData.role === 'kitchen') && outlets.length > 0 && (
-                <div className="space-y-2">
-                  <Label htmlFor="outletId">Outlet</Label>
-                  <Select
-                    value={formData.outletId ?? ''}
-                    onValueChange={(value) => setFormData({ ...formData, outletId: value || undefined })}
-                    disabled={mutation.isPending}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select outlet" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="">All Outlets (Owner only)</SelectItem>
-                      {outlets.map((id) => (
-                        <SelectItem key={id} value={id}>Outlet {id.slice(0, 8)}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              {(formData.role === "manager" ||
+                formData.role === "waiter" ||
+                formData.role === "kitchen") &&
+                outlets.length > 0 && (
+                  <div className="space-y-2">
+                    <Label htmlFor="outletId">Outlet</Label>
+                    <Select
+                      value={formData.outletId ?? ""}
+                      onValueChange={(value) =>
+                        setFormData({
+                          ...formData,
+                          outletId: value || undefined,
+                        })
+                      }
+                      disabled={mutation.isPending}
+                      items={outletItems}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select outlet" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">
+                          All Outlets (Owner only)
+                        </SelectItem>
+                        {outlets.map((outlet) => (
+                          <SelectItem key={outlet.id} value={outlet.id}>
+                            {outlet.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               {error && (
                 <Alert variant="destructive" className="gap-2">
                   <AlertTriangle className="h-4 w-4" />
@@ -324,7 +419,12 @@ function InviteDialog({ onSuccess }: { onSuccess: () => void }) {
               )}
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={mutation.isPending}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsOpen(false)}
+                disabled={mutation.isPending}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={mutation.isPending}>
@@ -334,7 +434,7 @@ function InviteDialog({ onSuccess }: { onSuccess: () => void }) {
                     Sending...
                   </>
                 ) : (
-                  'Send Invitation'
+                  "Send Invitation"
                 )}
               </Button>
             </DialogFooter>
@@ -342,10 +442,18 @@ function InviteDialog({ onSuccess }: { onSuccess: () => void }) {
         </DialogContent>
       </Dialog>
     </>
-  )
+  );
 }
 
-function InvitationsTable({ invitations, isLoading, onRevoke }: { invitations: Invitation[]; isLoading: boolean; onRevoke: (id: string) => void }) {
+function InvitationsTable({
+  invitations,
+  isLoading,
+  onRevoke,
+}: {
+  invitations: Invitation[];
+  isLoading: boolean;
+  onRevoke: (id: string) => void;
+}) {
   if (isLoading) {
     return (
       <Table>
@@ -362,17 +470,29 @@ function InvitationsTable({ invitations, isLoading, onRevoke }: { invitations: I
         <TableBody>
           {[...Array(3)].map((_, i) => (
             <TableRow key={i}>
-              <TableCell><Skeleton className="h-4 w-40" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-28" /></TableCell>
-              <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-40" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-24" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-24" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-24" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-28" />
+              </TableCell>
+              <TableCell>
+                <Skeleton className="h-4 w-16" />
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-    )
+    );
   }
 
   if (invitations.length === 0) {
@@ -380,7 +500,7 @@ function InvitationsTable({ invitations, isLoading, onRevoke }: { invitations: I
       <div className="text-center py-8 text-muted-foreground">
         No pending invitations.
       </div>
-    )
+    );
   }
 
   return (
@@ -404,16 +524,23 @@ function InvitationsTable({ invitations, isLoading, onRevoke }: { invitations: I
                 {inv.role.charAt(0).toUpperCase() + inv.role.slice(1)}
               </Badge>
             </TableCell>
-            <TableCell>{inv.outletName ?? 'All Outlets'}</TableCell>
+            <TableCell>{inv.outletName ?? "All Outlets"}</TableCell>
             <TableCell>
               <Badge variant="secondary" className={statusColors[inv.status]}>
                 {inv.status.charAt(0).toUpperCase() + inv.status.slice(1)}
               </Badge>
             </TableCell>
-            <TableCell>{new Date(inv.expiresAt).toLocaleDateString()}</TableCell>
+            <TableCell>
+              {new Date(inv.expiresAt).toLocaleDateString()}
+            </TableCell>
             <TableCell className="text-right">
-              {inv.status === 'pending' && (
-                <Button variant="ghost" size="icon" onClick={() => onRevoke(inv.id)} className="text-destructive">
+              {inv.status === "pending" && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => onRevoke(inv.id)}
+                  className="text-destructive"
+                >
                   <Trash2 className="h-4 w-4" />
                 </Button>
               )}
@@ -422,27 +549,38 @@ function InvitationsTable({ invitations, isLoading, onRevoke }: { invitations: I
         ))}
       </TableBody>
     </Table>
-  )
+  );
 }
 
 export default function StaffPage() {
-  unstable_noStore()
-  const queryClient = useQueryClient()
-  const user = useAuthStore((state) => state.user)
-  const primaryRole = getPrimaryRole(user)
-  const staffRoute = primaryRole === 'owner' ? routes.ownerStaff : routes.managerStaff
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<string>('')
-  const [assignmentsStaff, setAssignmentsStaff] = useState<StaffMember | null>(null)
+  unstable_noStore();
+  const queryClient = useQueryClient();
+  const user = useAuthStore((state) => state.user);
+  const getAccessibleOutletIds = useAuthStore(
+    (state) => state.getAccessibleOutletIds,
+  );
+  const primaryRole = getPrimaryRole(user);
+  const staffRoute =
+    primaryRole === "owner" ? routes.ownerStaff : routes.managerStaff;
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [assignmentsStaff, setAssignmentsStaff] = useState<StaffMember | null>(
+    null,
+  );
 
   const assignmentsMutation = useMutation({
-    mutationFn: ({ staffId, outletIds }: { staffId: string; outletIds: string[] }) =>
-      updateStaffAssignments(staffId, { outletIds }),
+    mutationFn: ({
+      staffId,
+      outletIds,
+    }: {
+      staffId: string;
+      outletIds: string[];
+    }) => updateStaffAssignments(staffId, { outletIds }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['staff', 'list'] })
-      setAssignmentsStaff(null)
+      queryClient.invalidateQueries({ queryKey: ["staff", "list"] });
+      setAssignmentsStaff(null);
     },
-  })
+  });
 
   const {
     data: staffData,
@@ -450,9 +588,10 @@ export default function StaffPage() {
     error: staffError,
     refetch: refetchStaff,
   } = useQuery({
-    queryKey: ['staff', 'list', search, statusFilter],
-    queryFn: () => fetchStaff({ page: 1, limit: 50, status: statusFilter || undefined }),
-  })
+    queryKey: ["staff", "list", search, statusFilter],
+    queryFn: () =>
+      fetchStaff({ page: 1, limit: 50, status: statusFilter || undefined }),
+  });
 
   const {
     data: invitationsData,
@@ -460,59 +599,87 @@ export default function StaffPage() {
     error: invitationsError,
     refetch: refetchInvitations,
   } = useQuery({
-    queryKey: ['staff', 'invitations'],
+    queryKey: ["staff", "invitations"],
     queryFn: () => fetchInvitations({ page: 1, limit: 50 }),
-  })
+  });
+
+  const { data: outletsData } = useQuery({
+    queryKey: ["outlets", "list"],
+    queryFn: () => fetchOutlets({ limit: 100, isActive: true }),
+  });
 
   const inviteMutation = useMutation({
     mutationFn: createInvitation,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['staff', 'invitations'] })
+      queryClient.invalidateQueries({ queryKey: ["staff", "invitations"] });
     },
-  })
+  });
 
   const revokeMutation = useMutation({
     mutationFn: revokeInvitation,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['staff', 'invitations'] })
+      queryClient.invalidateQueries({ queryKey: ["staff", "invitations"] });
     },
-  })
+  });
 
   const deactivateMutation = useMutation({
     mutationFn: deactivateStaff,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['staff', 'list'] })
+      queryClient.invalidateQueries({ queryKey: ["staff", "list"] });
     },
-  })
+  });
 
   // Handle deactivate from dropdown
   useEffect(() => {
     const handleDeactivate = (e: CustomEvent<string>) => {
-      if (confirm('Deactivate this staff member? This will revoke all their sessions.')) {
-        deactivateMutation.mutate(e.detail)
+      if (
+        confirm(
+          "Deactivate this staff member? This will revoke all their sessions.",
+        )
+      ) {
+        deactivateMutation.mutate(e.detail);
       }
-    }
-    window.addEventListener('deactivate-staff', handleDeactivate as EventListener)
-    return () => window.removeEventListener('deactivate-staff', handleDeactivate as EventListener)
-  }, [deactivateMutation])
+    };
+    window.addEventListener(
+      "deactivate-staff",
+      handleDeactivate as EventListener,
+    );
+    return () =>
+      window.removeEventListener(
+        "deactivate-staff",
+        handleDeactivate as EventListener,
+      );
+  }, [deactivateMutation]);
 
-  const filteredStaff = staffData?.data?.filter((s) =>
-    s.fullName.toLowerCase().includes(search.toLowerCase()) ||
-    s.email.toLowerCase().includes(search.toLowerCase())
-  ) ?? []
+  const filteredStaff =
+    staffData?.data?.filter(
+      (s) =>
+        s.fullName.toLowerCase().includes(search.toLowerCase()) ||
+        s.email.toLowerCase().includes(search.toLowerCase()),
+    ) ?? [];
 
   const handleAssignments = (member: StaffMember) => {
-    setAssignmentsStaff(member)
-  }
+    setAssignmentsStaff(member);
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Staff</h1>
-          <p className="text-muted-foreground">Manage your team members and invitations</p>
+          <p className="text-muted-foreground">
+            Manage your team members and invitations
+          </p>
         </div>
-        <InviteDialog onSuccess={() => queryClient.invalidateQueries({ queryKey: ['staff', 'invitations'] })} />
+        <InviteDialog
+          onSuccess={() =>
+            queryClient.invalidateQueries({
+              queryKey: ["staff", "invitations"],
+            })
+          }
+          accessibleOutletIds={getAccessibleOutletIds()}
+          allOutlets={outletsData?.data ?? []}
+        />
       </div>
 
       {/* Staff List */}
@@ -527,7 +694,10 @@ export default function StaffPage() {
               className="w-64"
               disabled={staffLoading}
             />
-            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value ?? '')}>
+            <Select
+              value={statusFilter}
+              onValueChange={(value) => setStatusFilter(value ?? "")}
+            >
               <SelectTrigger className="w-[140px]">
                 <SelectValue placeholder="All statuses" />
               </SelectTrigger>
@@ -545,7 +715,12 @@ export default function StaffPage() {
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription className="flex items-center justify-between gap-4">
                 <span>Could not load staff: {staffError.message}</span>
-                <Button type="button" variant="outline" size="sm" onClick={() => refetchStaff()}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => refetchStaff()}
+                >
                   Retry
                 </Button>
               </AlertDescription>
@@ -572,8 +747,15 @@ export default function StaffPage() {
             <Alert variant="destructive" className="mb-4">
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription className="flex items-center justify-between gap-4">
-                <span>Could not load invitations: {invitationsError.message}</span>
-                <Button type="button" variant="outline" size="sm" onClick={() => refetchInvitations()}>
+                <span>
+                  Could not load invitations: {invitationsError.message}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => refetchInvitations()}
+                >
                   Retry
                 </Button>
               </AlertDescription>
@@ -584,8 +766,8 @@ export default function StaffPage() {
               invitations={invitationsData?.data ?? []}
               isLoading={invitationsLoading}
               onRevoke={(id) => {
-                if (confirm('Revoke this invitation?')) {
-                  revokeMutation.mutate(id)
+                if (confirm("Revoke this invitation?")) {
+                  revokeMutation.mutate(id);
                 }
               }}
             />
@@ -597,9 +779,11 @@ export default function StaffPage() {
       <StaffAssignmentsDialog
         staff={assignmentsStaff!}
         open={!!assignmentsStaff}
-        onOpenChange={open => !open && setAssignmentsStaff(null)}
-        onSuccess={() => queryClient.invalidateQueries({ queryKey: ['staff', 'list'] })}
+        onOpenChange={(open) => !open && setAssignmentsStaff(null)}
+        onSuccess={() =>
+          queryClient.invalidateQueries({ queryKey: ["staff", "list"] })
+        }
       />
     </div>
-  )
+  );
 }
