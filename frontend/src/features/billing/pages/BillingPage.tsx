@@ -224,7 +224,7 @@ function BillsTab({ onViewBill }: { onViewBill: (id: string) => void }) {
                       <TableHead>Invoice #</TableHead>
                       <TableHead>Table / Session</TableHead>
                       <TableHead className="text-right">Total</TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead className="text-center">Status</TableHead>
                       <TableHead>Date</TableHead>
                       <TableHead className="w-16 text-right">Actions</TableHead>
                     </TableRow>
@@ -249,7 +249,7 @@ function BillsTab({ onViewBill }: { onViewBill: (id: string) => void }) {
                         <TableCell className="text-right font-mono font-medium">
                           {formatCurrency(bill.total)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="text-center">
                           <BillStatusBadge status={bill.status} />
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-sm text-muted-foreground">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,6 +85,527 @@ import {
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+
+// ===== Self-contained Dialog Components for Stock Actions =====
+
+// Restock Dialog Component
+function RestockDialog({
+  outletId,
+  ingredient,
+  isOpen,
+  onClose,
+  onSuccess,
+}: {
+  outletId: string;
+  ingredient: { id: string; name: string; unit: string } | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const form = useForm({
+    resolver: zodResolver(restockSchema),
+    defaultValues: {
+      ingredientId: ingredient?.id ?? "",
+      quantity: "",
+      unitCost: "",
+      supplier: "",
+      reason: "",
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: any) => recordRestock(outletId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["outletStock"] });
+      queryClient.invalidateQueries({ queryKey: ["movements"] });
+      form.reset({
+        ingredientId: ingredient?.id ?? "",
+        quantity: "",
+        unitCost: "",
+        supplier: "",
+        reason: "",
+      });
+      onClose();
+      onSuccess();
+    },
+    onError: (err: Error) => alert(err.message),
+  });
+
+  React.useEffect(() => {
+    if (ingredient) {
+      form.reset({
+        ingredientId: ingredient.id,
+        quantity: "",
+        unitCost: "",
+        supplier: "",
+        reason: "",
+      });
+    }
+  }, [ingredient?.id, form]);
+
+  const handleSubmit = (data: any) => mutation.mutate(data);
+
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Record Restock</DialogTitle>
+          <DialogDescription>
+            Add new stock for an ingredient.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={form.handleSubmit(handleSubmit)}
+          className="space-y-4 py-4"
+        >
+          <div>
+            <Label htmlFor="dialog-ingredientId">Ingredient *</Label>
+            <Select
+              value={ingredient?.id ?? ""}
+              onValueChange={(v: string | null) =>
+                form.setValue("ingredientId", v ?? "")
+              }
+              disabled={!!ingredient}
+              items={
+                ingredient
+                  ? [
+                      {
+                        value: ingredient.id,
+                        label: `${ingredient.name} (${ingredient.unit})`,
+                      },
+                    ]
+                  : []
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select ingredient..." />
+              </SelectTrigger>
+              <SelectContent>
+                {ingredient && (
+                  <SelectItem key={ingredient.id} value={ingredient.id}>
+                    {ingredient.name} ({ingredient.unit})
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            {form.formState.errors.ingredientId && (
+              <p className="text-sm text-destructive">
+                {form.formState.errors.ingredientId.message}
+              </p>
+            )}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="dialog-quantity">Quantity *</Label>
+              <Input
+                id="dialog-quantity"
+                {...form.register("quantity")}
+                placeholder="e.g., 50"
+              />
+              {form.formState.errors.quantity && (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.quantity.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="dialog-unitCost">Unit Cost</Label>
+              <Input
+                id="dialog-unitCost"
+                type="number"
+                step="0.0001"
+                {...form.register("unitCost")}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="dialog-supplier">Supplier (optional)</Label>
+            <Input
+              id="dialog-supplier"
+              {...form.register("supplier")}
+              placeholder="Supplier name"
+            />
+          </div>
+          <div>
+            <Label htmlFor="dialog-reason">Reason (optional)</Label>
+            <Input
+              id="dialog-reason"
+              {...form.register("reason")}
+              placeholder="Reason for restock"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={mutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending || !ingredient}>
+              {mutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Plus className="h-4 w-4 mr-2" />
+              )}
+              Record
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Adjustment Dialog Component
+function AdjustmentDialog({
+  outletId,
+  ingredient,
+  isOpen,
+  onClose,
+  onSuccess,
+}: {
+  outletId: string;
+  ingredient: { id: string; name: string; unit: string } | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const form = useForm({
+    resolver: zodResolver(adjustmentSchema),
+    defaultValues: {
+      ingredientId: ingredient?.id ?? "",
+      quantity: "",
+      unitCost: "",
+      reason: "",
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: any) => recordAdjustment(outletId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["outletStock"] });
+      queryClient.invalidateQueries({ queryKey: ["movements"] });
+      form.reset({
+        ingredientId: ingredient?.id ?? "",
+        quantity: "",
+        unitCost: "",
+        reason: "",
+      });
+      onClose();
+      onSuccess();
+    },
+    onError: (err: Error) => alert(err.message),
+  });
+
+  React.useEffect(() => {
+    if (ingredient) {
+      form.reset({
+        ingredientId: ingredient.id,
+        quantity: "",
+        unitCost: "",
+        reason: "",
+      });
+    }
+  }, [ingredient?.id, form]);
+
+  const handleSubmit = (data: any) => mutation.mutate(data);
+
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Record Adjustment</DialogTitle>
+          <DialogDescription>
+            Adjust stock quantity (positive or negative). Requires a reason.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={form.handleSubmit(handleSubmit)}
+          className="space-y-4 py-4"
+        >
+          <div>
+            <Label htmlFor="dialog-ingredientId">Ingredient *</Label>
+            <Select
+              value={ingredient?.id ?? ""}
+              onValueChange={(v: string | null) =>
+                form.setValue("ingredientId", v ?? "")
+              }
+              disabled={!!ingredient}
+              items={
+                ingredient
+                  ? [
+                      {
+                        value: ingredient.id,
+                        label: `${ingredient.name} (${ingredient.unit})`,
+                      },
+                    ]
+                  : []
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select ingredient..." />
+              </SelectTrigger>
+              <SelectContent>
+                {ingredient && (
+                  <SelectItem key={ingredient.id} value={ingredient.id}>
+                    {ingredient.name} ({ingredient.unit})
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            {form.formState.errors.ingredientId && (
+              <p className="text-sm text-destructive">
+                {form.formState.errors.ingredientId.message}
+              </p>
+            )}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="dialog-quantity">Quantity *</Label>
+              <Input
+                id="dialog-quantity"
+                {...form.register("quantity")}
+                placeholder="e.g., -5 or +10"
+              />
+              {form.formState.errors.quantity && (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.quantity.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="dialog-unitCost">Unit Cost</Label>
+              <Input
+                id="dialog-unitCost"
+                type="number"
+                step="0.0001"
+                {...form.register("unitCost")}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="dialog-reason">Reason *</Label>
+            <Input
+              id="dialog-reason"
+              {...form.register("reason")}
+              placeholder="Reason for adjustment"
+            />
+            {form.formState.errors.reason && (
+              <p className="text-sm text-destructive">
+                {form.formState.errors.reason.message}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={mutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending || !ingredient}>
+              {mutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Minus className="h-4 w-4 mr-2" />
+              )}
+              Record
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Wastage Dialog Component
+function WastageDialog({
+  outletId,
+  ingredient,
+  isOpen,
+  onClose,
+  onSuccess,
+}: {
+  outletId: string;
+  ingredient: { id: string; name: string; unit: string } | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const form = useForm({
+    resolver: zodResolver(wastageSchema),
+    defaultValues: {
+      ingredientId: ingredient?.id ?? "",
+      quantity: "",
+      unitCost: "",
+      reason: "",
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: any) => recordWastage(outletId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["outletStock"] });
+      queryClient.invalidateQueries({ queryKey: ["movements"] });
+      form.reset({
+        ingredientId: ingredient?.id ?? "",
+        quantity: "",
+        unitCost: "",
+        reason: "",
+      });
+      onClose();
+      onSuccess();
+    },
+    onError: (err: Error) => alert(err.message),
+  });
+
+  React.useEffect(() => {
+    if (ingredient) {
+      form.reset({
+        ingredientId: ingredient.id,
+        quantity: "",
+        unitCost: "",
+        reason: "",
+      });
+    }
+  }, [ingredient?.id, form]);
+
+  const handleSubmit = (data: any) => mutation.mutate(data);
+
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Record Wastage</DialogTitle>
+          <DialogDescription>
+            Record stock wastage (positive quantity only). Requires a reason.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={form.handleSubmit(handleSubmit)}
+          className="space-y-4 py-4"
+        >
+          <div>
+            <Label htmlFor="dialog-ingredientId">Ingredient *</Label>
+            <Select
+              value={ingredient?.id ?? ""}
+              onValueChange={(v: string | null) =>
+                form.setValue("ingredientId", v ?? "")
+              }
+              disabled={!!ingredient}
+              items={
+                ingredient
+                  ? [
+                      {
+                        value: ingredient.id,
+                        label: `${ingredient.name} (${ingredient.unit})`,
+                      },
+                    ]
+                  : []
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select ingredient..." />
+              </SelectTrigger>
+              <SelectContent>
+                {ingredient && (
+                  <SelectItem key={ingredient.id} value={ingredient.id}>
+                    {ingredient.name} ({ingredient.unit})
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            {form.formState.errors.ingredientId && (
+              <p className="text-sm text-destructive">
+                {form.formState.errors.ingredientId.message}
+              </p>
+            )}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="dialog-quantity">Quantity *</Label>
+              <Input
+                id="dialog-quantity"
+                {...form.register("quantity")}
+                placeholder="e.g., 5"
+              />
+              {form.formState.errors.quantity && (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.quantity.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="dialog-unitCost">Unit Cost</Label>
+              <Input
+                id="dialog-unitCost"
+                type="number"
+                step="0.0001"
+                {...form.register("unitCost")}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="dialog-reason">Reason *</Label>
+            <Input
+              id="dialog-reason"
+              {...form.register("reason")}
+              placeholder="Reason for wastage"
+            />
+            {form.formState.errors.reason && (
+              <p className="text-sm text-destructive">
+                {form.formState.errors.reason.message}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={mutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending || !ingredient}>
+              {mutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Trash2 className="h-4 w-4 mr-2" />
+              )}
+              Record
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 const movementTypeColors: Record<MovementType, string> = {
   restock:
@@ -1142,6 +1663,16 @@ function StockTab({ outletId }: { outletId: string }) {
     "all",
   );
 
+  // Dialog state
+  const [selectedAction, setSelectedAction] = useState<
+    "restock" | "adjust" | "wastage" | null
+  >(null);
+  const [selectedIngredient, setSelectedIngredient] = useState<{
+    id: string;
+    name: string;
+    unit: string;
+  } | null>(null);
+
   const { data: stockData, isLoading } = useQuery({
     queryKey: ["outletStock", outletId, search, page, isLowFilter],
     queryFn: () =>
@@ -1185,6 +1716,23 @@ function StockTab({ outletId }: { outletId: string }) {
     if (items.length > 0) {
       bulkUpdateMutation.mutate(items);
     }
+  };
+
+  const handleActionClick = (
+    action: "restock" | "adjust" | "wastage",
+    ingredient: { id: string; name: string; unit: string },
+  ) => {
+    setSelectedIngredient(ingredient);
+    setSelectedAction(action);
+  };
+
+  const handleDialogClose = () => {
+    setSelectedAction(null);
+    setSelectedIngredient(null);
+  };
+
+  const handleDialogSuccess = () => {
+    // Queries are invalidated in the dialog components
   };
 
   return (
@@ -1266,7 +1814,8 @@ function StockTab({ outletId }: { outletId: string }) {
                       <TableHead className="text-right">
                         Low Threshold
                       </TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead className="text-center">Status</TableHead>
+                      <TableHead className="w-32">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1306,7 +1855,7 @@ function StockTab({ outletId }: { outletId: string }) {
                             </span>
                           )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="text-center">
                           {Number(item.quantity) <= 0 ? (
                             <Badge variant="destructive" className="gap-1">
                               <AlertTriangle className="h-3 w-3" />
@@ -1320,6 +1869,66 @@ function StockTab({ outletId }: { outletId: string }) {
                           ) : (
                             <Badge variant="default">OK</Badge>
                           )}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  aria-label="Open actions menu"
+                                />
+                              }
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {hasPermission("inventory.restock") && (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleActionClick("restock", {
+                                      id: item.ingredientId,
+                                      name: item.ingredientName,
+                                      unit: item.ingredientUnit,
+                                    })
+                                  }
+                                >
+                                  <Truck className="h-4 w-4 mr-2" />
+                                  Restock
+                                </DropdownMenuItem>
+                              )}
+                              {hasPermission("inventory.adjust") && (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleActionClick("adjust", {
+                                      id: item.ingredientId,
+                                      name: item.ingredientName,
+                                      unit: item.ingredientUnit,
+                                    })
+                                  }
+                                >
+                                  <Minus className="h-4 w-4 mr-2" />
+                                  Adjust
+                                </DropdownMenuItem>
+                              )}
+                              {hasPermission("inventory.wastage") && (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleActionClick("wastage", {
+                                      id: item.ingredientId,
+                                      name: item.ingredientName,
+                                      unit: item.ingredientUnit,
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Record Wastage
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1382,509 +1991,43 @@ function StockTab({ outletId }: { outletId: string }) {
                   )}
                 </div>
               )}
+
+              {/* Restock Dialog */}
+              {selectedAction === "restock" && selectedIngredient && (
+                <RestockDialog
+                  outletId={outletId}
+                  ingredient={selectedIngredient}
+                  isOpen={true}
+                  onClose={handleDialogClose}
+                  onSuccess={handleDialogSuccess}
+                />
+              )}
+
+              {/* Adjustment Dialog */}
+              {selectedAction === "adjust" && selectedIngredient && (
+                <AdjustmentDialog
+                  outletId={outletId}
+                  ingredient={selectedIngredient}
+                  isOpen={true}
+                  onClose={handleDialogClose}
+                  onSuccess={handleDialogSuccess}
+                />
+              )}
+
+              {/* Wastage Dialog */}
+              {selectedAction === "wastage" && selectedIngredient && (
+                <WastageDialog
+                  outletId={outletId}
+                  ingredient={selectedIngredient}
+                  isOpen={true}
+                  onClose={handleDialogClose}
+                  onSuccess={handleDialogSuccess}
+                />
+              )}
             </>
           )}
         </CardContent>
       </Card>
-    </div>
-  );
-}
-
-// ===== Restock Tab =====
-
-function RestockTab({ outletId }: { outletId: string }) {
-  const queryClient = useQueryClient();
-  const { hasPermission } = useAuthStore();
-  const { data: ingredients = [] } = useInventoryIngredientOptions(outletId);
-
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const form = useForm<RestockForm>({
-    resolver: zodResolver(restockSchema),
-    defaultValues: {
-      ingredientId: "",
-      quantity: "",
-      unitCost: "",
-      supplier: "",
-      reason: "",
-    },
-  });
-  const ingredientId = useWatch({
-    control: form.control,
-    name: "ingredientId",
-  });
-
-  const mutation = useMutation({
-    mutationFn: (data: RestockForm) => recordRestock(outletId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["outletStock"] });
-      queryClient.invalidateQueries({ queryKey: ["movements"] });
-      form.reset();
-      setIsDialogOpen(false);
-    },
-    onError: (err: Error) => alert(err.message),
-  });
-
-  const handleSubmit = (data: RestockForm) => mutation.mutate(data);
-
-  const openDialog = () => {
-    form.reset();
-    setIsDialogOpen(true);
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold flex items-center gap-2">
-          <Truck className="h-5 w-5" />
-          Record Restock
-        </h2>
-        {hasPermission("inventory.restock") && (
-          <Button onClick={openDialog}>
-            <Plus className="h-4 w-4 mr-2" />
-            New Restock
-          </Button>
-        )}
-      </div>
-
-      <Dialog
-        open={isDialogOpen}
-        onOpenChange={(open) => {
-          if (mutation.isPending) return;
-          setIsDialogOpen(open);
-          if (!open) form.reset();
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Record Restock</DialogTitle>
-            <DialogDescription>
-              Add new stock for an ingredient.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={form.handleSubmit(handleSubmit)}
-            className="space-y-4 py-4"
-          >
-            <div>
-              <Label htmlFor="dialog-ingredientId">Ingredient *</Label>
-              <Select
-                value={ingredientId}
-                onValueChange={(v: string | null) =>
-                  form.setValue("ingredientId", v ?? "")
-                }
-                items={ingredients.map((item) => ({
-                  value: item.id,
-                  label: `${item.name} (${item.unit})`,
-                }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select ingredient..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {ingredients.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.name} ({item.unit})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {form.formState.errors.ingredientId && (
-                <p className="text-sm text-destructive">
-                  {form.formState.errors.ingredientId.message}
-                </p>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="dialog-quantity">Quantity *</Label>
-                <Input
-                  id="dialog-quantity"
-                  {...form.register("quantity")}
-                  placeholder="e.g., 50"
-                />
-                {form.formState.errors.quantity && (
-                  <p className="text-sm text-destructive">
-                    {form.formState.errors.quantity.message}
-                  </p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="dialog-unitCost">Unit Cost</Label>
-                <Input
-                  id="dialog-unitCost"
-                  type="number"
-                  step="0.0001"
-                  {...form.register("unitCost")}
-                  placeholder="0.00"
-                />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="dialog-supplier">Supplier</Label>
-              <Input
-                id="dialog-supplier"
-                {...form.register("supplier")}
-                placeholder="Supplier name"
-              />
-            </div>
-            <div>
-              <Label htmlFor="dialog-reason">Reason</Label>
-              <Input
-                id="dialog-reason"
-                {...form.register("reason")}
-                placeholder="Reason for restock"
-              />
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  form.reset();
-                  setIsDialogOpen(false);
-                }}
-                disabled={mutation.isPending}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                ) : (
-                  <Truck className="h-4 w-4 mr-2" />
-                )}
-                Record
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
-// ===== Adjustment Tab =====
-
-function AdjustmentTab({ outletId }: { outletId: string }) {
-  const queryClient = useQueryClient();
-  const { hasPermission } = useAuthStore();
-  const { data: ingredients = [] } = useInventoryIngredientOptions(outletId);
-
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const form = useForm<AdjustmentForm>({
-    resolver: zodResolver(adjustmentSchema),
-    defaultValues: { ingredientId: "", quantity: "", unitCost: "", reason: "" },
-  });
-  const ingredientId = useWatch({
-    control: form.control,
-    name: "ingredientId",
-  });
-
-  const mutation = useMutation({
-    mutationFn: (data: AdjustmentForm) => recordAdjustment(outletId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["outletStock"] });
-      queryClient.invalidateQueries({ queryKey: ["movements"] });
-      form.reset();
-      setIsDialogOpen(false);
-    },
-    onError: (err: Error) => alert(err.message),
-  });
-
-  const handleSubmit = (data: AdjustmentForm) => mutation.mutate(data);
-  const openDialog = () => {
-    form.reset();
-    setIsDialogOpen(true);
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold flex items-center gap-2">
-          <Minus className="h-5 w-5" />
-          Record Adjustment
-        </h2>
-        {hasPermission("inventory.adjust") && (
-          <Button onClick={openDialog}>
-            <Plus className="h-4 w-4 mr-2" />
-            New Adjustment
-          </Button>
-        )}
-      </div>
-
-      <Dialog
-        open={isDialogOpen}
-        onOpenChange={(open) => {
-          if (mutation.isPending) return;
-          setIsDialogOpen(open);
-          if (!open) form.reset();
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Record Adjustment</DialogTitle>
-            <DialogDescription>
-              Adjust stock quantity (positive or negative). Requires a reason.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={form.handleSubmit(handleSubmit)}
-            className="space-y-4 py-4"
-          >
-            <div>
-              <Label htmlFor="dialog-ingredientId">Ingredient *</Label>
-              <Select
-                value={ingredientId}
-                onValueChange={(v: string | null) =>
-                  form.setValue("ingredientId", v ?? "")
-                }
-                items={ingredients.map((item) => ({
-                  value: item.id,
-                  label: `${item.name} (${item.unit})`,
-                }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select ingredient..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {ingredients.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.name} ({item.unit})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {form.formState.errors.ingredientId && (
-                <p className="text-sm text-destructive">
-                  {form.formState.errors.ingredientId.message}
-                </p>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="dialog-quantity">Quantity *</Label>
-                <Input
-                  id="dialog-quantity"
-                  {...form.register("quantity")}
-                  placeholder="e.g., -5 or +10"
-                />
-                {form.formState.errors.quantity && (
-                  <p className="text-sm text-destructive">
-                    {form.formState.errors.quantity.message}
-                  </p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="dialog-unitCost">Unit Cost</Label>
-                <Input
-                  id="dialog-unitCost"
-                  type="number"
-                  step="0.0001"
-                  {...form.register("unitCost")}
-                  placeholder="0.00"
-                />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="dialog-reason">Reason *</Label>
-              <Input
-                id="dialog-reason"
-                {...form.register("reason")}
-                placeholder="Reason for adjustment"
-              />
-              {form.formState.errors.reason && (
-                <p className="text-sm text-destructive">
-                  {form.formState.errors.reason.message}
-                </p>
-              )}
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  form.reset();
-                  setIsDialogOpen(false);
-                }}
-                disabled={mutation.isPending}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                ) : (
-                  <Minus className="h-4 w-4 mr-2" />
-                )}
-                Record
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
-// ===== Wastage Tab =====
-
-function WastageTab({ outletId }: { outletId: string }) {
-  const queryClient = useQueryClient();
-  const { hasPermission } = useAuthStore();
-  const { data: ingredients = [] } = useInventoryIngredientOptions(outletId);
-
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const form = useForm<WastageForm>({
-    resolver: zodResolver(wastageSchema),
-    defaultValues: { ingredientId: "", quantity: "", unitCost: "", reason: "" },
-  });
-  const ingredientId = useWatch({
-    control: form.control,
-    name: "ingredientId",
-  });
-
-  const mutation = useMutation({
-    mutationFn: (data: WastageForm) => recordWastage(outletId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["outletStock"] });
-      queryClient.invalidateQueries({ queryKey: ["movements"] });
-      form.reset();
-      setIsDialogOpen(false);
-    },
-    onError: (err: Error) => alert(err.message),
-  });
-
-  const handleSubmit = (data: WastageForm) => mutation.mutate(data);
-  const openDialog = () => {
-    form.reset();
-    setIsDialogOpen(true);
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold flex items-center gap-2">
-          <Zap className="h-5 w-5" />
-          Record Wastage
-        </h2>
-        {hasPermission("inventory.wastage") && (
-          <Button onClick={openDialog}>
-            <Plus className="h-4 w-4 mr-2" />
-            New Wastage
-          </Button>
-        )}
-      </div>
-
-      <Dialog
-        open={isDialogOpen}
-        onOpenChange={(open) => {
-          if (mutation.isPending) return;
-          setIsDialogOpen(open);
-          if (!open) form.reset();
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Record Wastage</DialogTitle>
-            <DialogDescription>
-              Record stock wastage (positive quantity only). Requires a reason.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={form.handleSubmit(handleSubmit)}
-            className="space-y-4 py-4"
-          >
-            <div>
-              <Label htmlFor="dialog-ingredientId">Ingredient *</Label>
-              <Select
-                value={ingredientId}
-                onValueChange={(v: string | null) =>
-                  form.setValue("ingredientId", v ?? "")
-                }
-                items={ingredients.map((item) => ({
-                  value: item.id,
-                  label: `${item.name} (${item.unit})`,
-                }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select ingredient..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {ingredients.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.name} ({item.unit})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {form.formState.errors.ingredientId && (
-                <p className="text-sm text-destructive">
-                  {form.formState.errors.ingredientId.message}
-                </p>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="dialog-quantity">Quantity *</Label>
-                <Input
-                  id="dialog-quantity"
-                  {...form.register("quantity")}
-                  placeholder="e.g., 5"
-                />
-                {form.formState.errors.quantity && (
-                  <p className="text-sm text-destructive">
-                    {form.formState.errors.quantity.message}
-                  </p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="dialog-unitCost">Unit Cost</Label>
-                <Input
-                  id="dialog-unitCost"
-                  type="number"
-                  step="0.0001"
-                  {...form.register("unitCost")}
-                  placeholder="0.00"
-                />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="dialog-reason">Reason *</Label>
-              <Input
-                id="dialog-reason"
-                {...form.register("reason")}
-                placeholder="Reason for wastage"
-              />
-              {form.formState.errors.reason && (
-                <p className="text-sm text-destructive">
-                  {form.formState.errors.reason.message}
-                </p>
-              )}
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  form.reset();
-                  setIsDialogOpen(false);
-                }}
-                disabled={mutation.isPending}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                ) : (
-                  <Zap className="h-4 w-4 mr-2" />
-                )}
-                Record
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
@@ -2040,7 +2183,7 @@ function MovementsTab({ outletId }: { outletId: string }) {
                       <TableHead className="text-right">
                         Balance After
                       </TableHead>
-                      <TableHead>Unit Cost</TableHead>
+                      <TableHead className="text-right">Unit Cost</TableHead>
                       <TableHead>Supplier / Reason</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -2071,7 +2214,7 @@ function MovementsTab({ outletId }: { outletId: string }) {
                         <TableCell className="text-right font-mono text-sm">
                           {Number(movement.balanceAfter).toLocaleString()}
                         </TableCell>
-                        <TableCell className="font-mono text-sm">
+                        <TableCell className="text-right font-mono text-sm">
                           {movement.unitCost
                             ? formatCurrency(movement.unitCost)
                             : "-"}
@@ -2182,33 +2325,6 @@ export default function InventoryPage() {
             <Package className="h-4 w-4 shrink-0" />
             Stock
           </TabsTrigger>
-          {hasPermission("inventory.restock") && (
-            <TabsTrigger
-              value="restock"
-              className="!flex-none h-9 gap-2 px-4 text-sm"
-            >
-              <Truck className="h-4 w-4 shrink-0" />
-              Restock
-            </TabsTrigger>
-          )}
-          {hasPermission("inventory.adjust") && (
-            <TabsTrigger
-              value="adjust"
-              className="!flex-none h-9 gap-2 px-4 text-sm"
-            >
-              <Zap className="h-4 w-4 shrink-0" />
-              Adjust
-            </TabsTrigger>
-          )}
-          {hasPermission("inventory.wastage") && (
-            <TabsTrigger
-              value="wastage"
-              className="!flex-none h-9 gap-2 px-4 text-sm"
-            >
-              <Trash2 className="h-4 w-4 shrink-0" />
-              Wastage
-            </TabsTrigger>
-          )}
           <TabsTrigger
             value="movements"
             className="!flex-none h-9 gap-2 px-4 text-sm"
@@ -2231,24 +2347,6 @@ export default function InventoryPage() {
         <TabsContent value="stock">
           <StockTab outletId={outletId} />
         </TabsContent>
-
-        {hasPermission("inventory.restock") && (
-          <TabsContent value="restock">
-            <RestockTab outletId={outletId} />
-          </TabsContent>
-        )}
-
-        {hasPermission("inventory.adjust") && (
-          <TabsContent value="adjust">
-            <AdjustmentTab outletId={outletId} />
-          </TabsContent>
-        )}
-
-        {hasPermission("inventory.wastage") && (
-          <TabsContent value="wastage">
-            <WastageTab outletId={outletId} />
-          </TabsContent>
-        )}
 
         <TabsContent value="movements">
           <MovementsTab outletId={outletId} />
