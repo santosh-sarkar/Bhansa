@@ -8,6 +8,7 @@ import {
   listSubscriptionPayments,
   initiateSubscriptionEsewa,
   verifySubscriptionEsewa,
+  verifyEsewaPayment,
 } from '@/services/plans/subscription-payment.service';
 import { sendSuccess, sendPaginated } from '@/utils/response';
 
@@ -111,6 +112,48 @@ export const verifySubscriptionEsewaController: RequestHandler = async (req, res
     sendSuccess(res, result);
   } catch (error) {
     next(error);
+  }
+};
+
+/**
+ * eSewa webhook (IPN) endpoint - receives payment callbacks directly from eSewa.
+ * No authentication required - secured by eSewa signature verification.
+ */
+export const esewaWebhookController: RequestHandler = async (req, res, next) => {
+  try {
+    const { data } = req.body as { data: string };
+
+    if (!data || typeof data !== 'string') {
+      // Return 200 to prevent eSewa retries for malformed requests
+      res.status(200).json({ received: true, error: 'Missing data field' });
+      return;
+    }
+
+    let callback: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('Invalid callback');
+      callback = parsed as Record<string, unknown>;
+    } catch {
+      // Return 200 to prevent eSewa retries for invalid data
+      res.status(200).json({ received: true, error: 'Invalid callback data' });
+      return;
+    }
+
+    // Use shared verification logic (will throw on signature mismatch, but we catch and return 200)
+    try {
+      const result = await verifyEsewaPayment(callback);
+      res.status(200).json({ received: true, verified: result.verified, payment_id: result.payment_id });
+    } catch (error) {
+      // Log error but return 200 to prevent eSewa retries
+      // eSewa will retry on non-2xx responses
+      console.error('[eSewa Webhook] Verification failed:', error instanceof Error ? error.message : error);
+      res.status(200).json({ received: true, verified: false, error: 'Verification failed' });
+    }
+  } catch (error) {
+    // Return 200 even on unexpected errors to prevent eSewa retries
+    console.error('[eSewa Webhook] Unexpected error:', error instanceof Error ? error.message : error);
+    res.status(200).json({ received: true, verified: false, error: 'Internal error' });
   }
 };
 

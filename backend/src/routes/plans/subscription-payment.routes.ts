@@ -8,12 +8,24 @@ import {
   listSubscriptionPaymentsController,
   initiateSubscriptionEsewaController,
   verifySubscriptionEsewaController,
+  esewaWebhookController,
 } from '@/controllers/plans/subscription-payment.controller';
 import { authMiddleware } from '@/middlewares/auth';
 import { requireOrgPermission, requireSuperAdmin } from '@/middlewares/orgPermission';
 import { validate } from '@/middlewares/validate';
 
 const subscriptionPaymentRouter = Router();
+
+// Public webhook route (no auth required - secured by eSewa signature)
+const esewaWebhookSchema = z.object({
+  body: z.object({ data: z.string().min(1).max(4096) }),
+});
+
+subscriptionPaymentRouter.post(
+  '/subscription/payments/esewa/webhook',
+  validate({ body: esewaWebhookSchema.shape.body }),
+  esewaWebhookController,
+);
 
 // Validation schemas (inline)
 const submitSubscriptionPaymentSchema = z.object({

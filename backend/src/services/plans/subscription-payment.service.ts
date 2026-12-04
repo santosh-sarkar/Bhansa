@@ -393,6 +393,14 @@ export interface VerifySubscriptionEsewaResult {
   verified: boolean;
 }
 
+export interface VerifyEsewaPaymentResult {
+  payment_id: string;
+  subscription_id: string;
+  payment_status: string;
+  subscription_status: string;
+  verified: boolean;
+}
+
 function normalizeEsewaAmount(value: string): string {
   const normalized = value.replaceAll(',', '').trim();
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
@@ -426,26 +434,18 @@ function verifyEsewaSignature(payload: Record<string, unknown>): boolean {
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
-export async function verifySubscriptionEsewa(
-  actor: StaffActor,
-  encodedData: string,
-): Promise<VerifySubscriptionEsewaResult> {
-  if (!actor.organization_id) {
-    throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
-  }
+/**
+ * Core eSewa payment verification logic (no auth required - for webhook use).
+ * Returns payment verification result.
+ */
+export async function verifyEsewaPayment(
+  callback: Record<string, unknown>,
+): Promise<VerifyEsewaPaymentResult> {
   if (!env.ESEWA_SECRET_KEY || !env.ESEWA_PRODUCT_CODE) {
     throw new AppError('INTERNAL_ERROR', 'Platform eSewa not configured', 500);
   }
 
-  let callback: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(encodedData, 'base64').toString('utf8'));
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('Invalid callback');
-    callback = parsed as Record<string, unknown>;
-  } catch {
-    throw new AppError('VALIDATION_ERROR', 'Invalid eSewa callback data', 400);
-  }
-
+  // Verify signature
   if (!verifyEsewaSignature(callback)) {
     throw new AppError('FORBIDDEN', 'Invalid eSewa callback signature', 403);
   }
@@ -454,6 +454,7 @@ export async function verifySubscriptionEsewa(
   const productCode = callback.product_code;
   const callbackStatus = callback.status;
   const callbackAmount = callback.total_amount;
+
   if (
     typeof transactionUuid !== 'string' ||
     typeof productCode !== 'string' ||
@@ -464,9 +465,10 @@ export async function verifySubscriptionEsewa(
     throw new AppError('VALIDATION_ERROR', 'eSewa callback does not match this platform', 400);
   }
 
+  // Find payment by transaction UUID (webhook doesn't have org context, so search globally)
   const payment = await prisma.subscriptionPayment.findFirst({
-    where: { transaction_uuid: transactionUuid, organization_id: actor.organization_id, provider: 'esewa' },
-    include: { subscription: { select: { current_period_end: true, plan_id: true, status: true } } },
+    where: { transaction_uuid: transactionUuid, provider: 'esewa' },
+    include: { subscription: { select: { current_period_end: true, plan_id: true, status: true, organization_id: true } } },
   });
   if (!payment) throw new AppError('NOT_FOUND', 'Subscription payment not found', 404);
 
@@ -475,6 +477,7 @@ export async function verifySubscriptionEsewa(
     throw new AppError('VALIDATION_ERROR', 'eSewa callback amount does not match the payment', 400);
   }
 
+  // Already paid - idempotent
   if (payment.status === 'paid') {
     return {
       payment_id: payment.id,
@@ -484,6 +487,8 @@ export async function verifySubscriptionEsewa(
       verified: true,
     };
   }
+
+  // Not pending or not COMPLETE
   if (payment.status !== 'pending' || callbackStatus !== 'COMPLETE') {
     return {
       payment_id: payment.id,
@@ -494,6 +499,7 @@ export async function verifySubscriptionEsewa(
     };
   }
 
+  // Verify with eSewa status API
   const statusUrl = env.ESEWA_STATUS_URL ?? (env.ESEWA_TEST_MODE
     ? 'https://rc.esewa.com.np/api/epay/transaction/status/'
     : 'https://esewa.com.np/api/epay/transaction/status/');
@@ -533,6 +539,7 @@ export async function verifySubscriptionEsewa(
     };
   }
 
+  // Payment confirmed - update subscription
   const now = new Date();
   const updated = await prisma.$transaction(async (tx) => {
     const claimed = await tx.subscriptionPayment.updateMany({
@@ -584,6 +591,38 @@ export async function verifySubscriptionEsewa(
     subscription_status: updated.subscription.status,
     verified: updated.status === 'paid',
   };
+}
+
+export async function verifySubscriptionEsewa(
+  actor: StaffActor,
+  encodedData: string,
+): Promise<VerifySubscriptionEsewaResult> {
+  if (!actor.organization_id) {
+    throw new AppError('FORBIDDEN', 'User must belong to an organization', 403);
+  }
+
+  let callback: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(encodedData, 'base64').toString('utf8'));
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('Invalid callback');
+    callback = parsed as Record<string, unknown>;
+  } catch {
+    throw new AppError('VALIDATION_ERROR', 'Invalid eSewa callback data', 400);
+  }
+
+  // Use shared verification logic
+  const result = await verifyEsewaPayment(callback);
+
+  // Additional check: ensure payment belongs to user's organization
+  const payment = await prisma.subscriptionPayment.findUnique({
+    where: { id: result.payment_id },
+    select: { organization_id: true },
+  });
+  if (!payment || payment.organization_id !== actor.organization_id) {
+    throw new AppError('FORBIDDEN', 'Payment not found in your organization', 403);
+  }
+
+  return result;
 }
 
 /**
@@ -671,6 +710,7 @@ export async function initiateSubscriptionEsewa(
     ? 'https://rc-epay.esewa.com.np/api/epay/main/v2/form'
     : 'https://epay.esewa.com.np/api/epay/main/v2/form');
   const frontendUrl = env.FRONTEND_URL;
+  const apiUrl = env.APP_URL ?? frontendUrl;
 
   // Prepare eSewa form fields
   const formFields = {
@@ -683,12 +723,13 @@ export async function initiateSubscriptionEsewa(
     product_delivery_charge: '0.00',
     success_url: `${frontendUrl}/payment/esewa/success`,
     failure_url: `${frontendUrl}/payment/esewa/failure`,
+    callback_url: `${apiUrl}/subscription/payments/esewa/webhook`,
     signed_field_names: '',
     signature: '',
   };
 
   // Calculate signature
-  const signedFieldNames = 'total_amount,transaction_uuid,product_code';
+  const signedFieldNames = 'total_amount,transaction_uuid,product_code,callback_url';
 
   const signatureString = signedFieldNames
     .split(',')
