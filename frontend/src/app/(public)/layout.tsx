@@ -43,22 +43,34 @@ export default function PublicLayout({
             </span>
           </Link>
 
-          <nav className="flex items-center gap-4">
-            <ThemeToggle />
+          <nav className="flex items-center gap-1 md:gap-4">
+            <Link
+              href={`${routes.landing}#features`}
+              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors hidden md:inline-block px-3 py-2 rounded-md"
+            >
+              Features
+            </Link>
             <Link
               href={routes.pricing}
-              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors hidden md:inline-block px-3 py-2 rounded-md"
             >
               Pricing
             </Link>
             <Link
+              href={routes.contact}
+              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors hidden md:inline-block px-3 py-2 rounded-md"
+            >
+              Contact
+            </Link>
+            <ThemeToggle />
+            <Link
               href={routes.login}
-              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors hidden sm:inline-block px-3 py-2 rounded-md"
             >
               Log in
             </Link>
             <Link href={routes.register}>
-              <Button size="sm">Get Started</Button>
+              <Button size="sm" className="hidden sm:inline-flex">Get Started</Button>
             </Link>
           </nav>
         </div>
@@ -78,9 +90,9 @@ export default function PublicLayout({
             <div>
               <h4 className="font-semibold mb-4">Product</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
+                <li><Link href={`${routes.landing}#features`} className="hover:text-foreground">Features</Link></li>
                 <li><Link href={routes.pricing} className="hover:text-foreground">Pricing</Link></li>
-                <li><Link href="#" className="hover:text-foreground">Features</Link></li>
-                <li><Link href="#" className="hover:text-foreground">Integrations</Link></li>
+                <li><Link href={routes.contact} className="hover:text-foreground">Contact</Link></li>
               </ul>
             </div>
             <div>

@@ -2,6 +2,7 @@ export const routes = {
   // Public routes
   landing: '/',
   pricing: '/pricing',
+  contact: '/contact',
   guestMenu: (qrToken: string) => `/m/${qrToken}`,
 
   // Auth routes
