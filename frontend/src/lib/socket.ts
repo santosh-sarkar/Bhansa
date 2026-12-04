@@ -197,6 +197,14 @@ export function onNotification(handler: (data: { notificationId: string; type: s
   return onSocketEvent('notification:new', handler)
 }
 
+export function onNotificationRead(handler: (data: { notificationId: string; readAt: string }) => void): () => void {
+  return onSocketEvent('notification:read', handler)
+}
+
+export function onNotificationReadAll(handler: (data: { count: number; readAt: string }) => void): () => void {
+  return onSocketEvent('notification:read_all', handler)
+}
+
 export function joinOutlet(outletId: string, callback?: (response: { success: boolean; error?: string }) => void) {
   currentOutletId = outletId
   const socket = getSocket()

@@ -306,7 +306,7 @@ export async function markNotificationRead(
     },
   });
 
-  return {
+  const result = {
     id: updated.id,
     outlet_id: updated.outlet_id,
     user_id: updated.user_id,
@@ -317,6 +317,19 @@ export async function markNotificationRead(
     outlet: updated.outlet,
     user: updated.user,
   };
+
+  // Emit real-time read event to user
+  if (updated.user_id) {
+    const io = getIO();
+    if (io) {
+      io.to(`user:${updated.user_id}`).emit('notification:read', {
+        notificationId: updated.id,
+        readAt: updated.read_at?.toISOString(),
+      });
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -325,13 +338,25 @@ export async function markNotificationRead(
 export async function markAllNotificationsRead(
   actor: StaffActor,
 ): Promise<{ count: number }> {
+  const readAt = new Date();
   const result = await prisma.notification.updateMany({
     where: {
       user_id: actor.id,
       read_at: null,
     },
-    data: { read_at: new Date() },
+    data: { read_at: readAt },
   });
+
+  // Emit real-time read-all event to user
+  if (result.count > 0) {
+    const io = getIO();
+    if (io) {
+      io.to(`user:${actor.id}`).emit('notification:read_all', {
+        count: result.count,
+        readAt: readAt.toISOString(),
+      });
+    }
+  }
 
   return { count: result.count };
 }
