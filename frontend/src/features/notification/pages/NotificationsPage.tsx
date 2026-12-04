@@ -29,6 +29,7 @@ import {
   markAllNotificationsRead,
 } from "@/features/notification/services/notification.api";
 import { formatDate } from "@/lib/utils";
+import { Pagination } from "@/components/ui/pagination";
 import {
   Select,
   SelectContent,
@@ -320,32 +321,14 @@ export default function NotificationsPage() {
           )}
 
           {pagination && pagination.totalPages > 1 && (
-            <div className="flex items-center justify-between py-4 border-t">
-              <p className="text-sm text-muted-foreground">
-                Page {pagination.page} of {pagination.totalPages} —{" "}
-                {pagination.total} total
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1 || isLoading}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setPage((p) => Math.min(pagination.totalPages, p + 1))
-                  }
-                  disabled={page === pagination.totalPages || isLoading}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
+            <Pagination
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              total={pagination.total}
+              limit={limit}
+              isLoading={isLoading}
+              onPageChange={setPage}
+            />
           )}
         </CardContent>
       </Card>

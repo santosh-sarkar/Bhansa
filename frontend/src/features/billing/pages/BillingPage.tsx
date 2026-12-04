@@ -74,6 +74,7 @@ import {
   type GenerateBillForm,
 } from "@/features/billing/schemas";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { Pagination } from "@/components/ui/pagination";
 
 // ===== Bills List Tab =====
 
@@ -302,34 +303,15 @@ function BillsTab({ onViewBill }: { onViewBill: (id: string) => void }) {
                 </Table>
               </div>
 
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between mt-4">
-                  <p className="text-sm text-muted-foreground">
-                    Page {page} of {totalPages} (
-                    {billsData?.pagination.total ?? 0} total)
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={page === 1}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setPage((p) => Math.min(totalPages, p + 1))
-                      }
-                      disabled={page === totalPages}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
+              {billsData?.pagination && totalPages > 1 && (
+                <Pagination
+                  page={billsData.pagination.page}
+                  totalPages={billsData.pagination.totalPages}
+                  total={billsData.pagination.total}
+                  limit={billsData.pagination.limit}
+                  isLoading={isLoading}
+                  onPageChange={setPage}
+                />
               )}
             </>
           )}
@@ -591,34 +573,15 @@ function PaymentsTab() {
                 </Table>
               </div>
 
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between mt-4">
-                  <p className="text-sm text-muted-foreground">
-                    Page {page} of {totalPages} (
-                    {paymentsData?.pagination.total ?? 0} total)
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={page === 1}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setPage((p) => Math.min(totalPages, p + 1))
-                      }
-                      disabled={page === totalPages}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
+              {paymentsData?.pagination && totalPages > 1 && (
+                <Pagination
+                  page={paymentsData.pagination.page}
+                  totalPages={paymentsData.pagination.totalPages}
+                  total={paymentsData.pagination.total}
+                  limit={paymentsData.pagination.limit}
+                  isLoading={isLoading}
+                  onPageChange={setPage}
+                />
               )}
             </>
           )}

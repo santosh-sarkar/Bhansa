@@ -63,6 +63,7 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import { fetchMenuItems } from "@/features/menu/services/menu.api";
 import { formatCurrency } from "@/lib/utils";
+import { Pagination } from "@/components/ui/pagination";
 import {
   fetchIngredients,
   createIngredient,
@@ -1041,34 +1042,15 @@ function IngredientsTab({ outletId }: { outletId: string }) {
                 </Table>
               </div>
 
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between mt-4">
-                  <p className="text-sm text-muted-foreground">
-                    Page {page} of {totalPages} (
-                    {ingredientsData?.meta.total ?? 0} total)
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={page === 1}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setPage((p) => Math.min(totalPages, p + 1))
-                      }
-                      disabled={page === totalPages}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
+              {ingredientsData?.meta && totalPages > 1 && (
+                <Pagination
+                  page={ingredientsData.meta.page}
+                  totalPages={ingredientsData.meta.totalPages}
+                  total={ingredientsData.meta.total}
+                  limit={ingredientsData.meta.limit}
+                  isLoading={isLoading}
+                  onPageChange={setPage}
+                />
               )}
             </>
           )}
@@ -1936,34 +1918,15 @@ function StockTab({ outletId }: { outletId: string }) {
                 </Table>
               </div>
 
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between mt-4">
-                  <p className="text-sm text-muted-foreground">
-                    Page {page} of {totalPages} ({stockData?.meta.total ?? 0}{" "}
-                    total)
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={page === 1}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setPage((p) => Math.min(totalPages, p + 1))
-                      }
-                      disabled={page === totalPages}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
+              {stockData?.meta && totalPages > 1 && (
+                <Pagination
+                  page={stockData.meta.page}
+                  totalPages={stockData.meta.totalPages}
+                  total={stockData.meta.total}
+                  limit={stockData.meta.limit}
+                  isLoading={isLoading}
+                  onPageChange={setPage}
+                />
               )}
 
               {hasPermission("inventory.manage") && (
@@ -2228,34 +2191,15 @@ function MovementsTab({ outletId }: { outletId: string }) {
                 </Table>
               </div>
 
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between mt-4">
-                  <p className="text-sm text-muted-foreground">
-                    Page {page} of {totalPages} (
-                    {movementsData?.meta.total ?? 0} total)
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={page === 1}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setPage((p) => Math.min(totalPages, p + 1))
-                      }
-                      disabled={page === totalPages}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
+              {movementsData?.meta && totalPages > 1 && (
+                <Pagination
+                  page={movementsData.meta.page}
+                  totalPages={movementsData.meta.totalPages}
+                  total={movementsData.meta.total}
+                  limit={movementsData.meta.limit}
+                  isLoading={isLoading}
+                  onPageChange={setPage}
+                />
               )}
             </>
           )}

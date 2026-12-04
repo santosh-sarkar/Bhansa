@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Pagination } from "@/components/ui/pagination";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -573,6 +574,8 @@ export default function StaffPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [invitationStatusFilter, setInvitationStatusFilter] = useState<string>("pending");
+  const [staffPage, setStaffPage] = useState(1);
+  const [invitationsPage, setInvitationsPage] = useState(1);
   const [assignmentsStaff, setAssignmentsStaff] = useState<StaffMember | null>(
     null,
   );
@@ -597,9 +600,9 @@ export default function StaffPage() {
     error: staffError,
     refetch: refetchStaff,
   } = useQuery({
-    queryKey: ["staff", "list", search, statusFilter],
+    queryKey: ["staff", "list", search, statusFilter, staffPage],
     queryFn: () =>
-      fetchStaff({ page: 1, limit: 50, status: statusFilter || undefined }),
+      fetchStaff({ page: staffPage, limit: 20, status: statusFilter || undefined }),
   });
 
   const {
@@ -608,11 +611,11 @@ export default function StaffPage() {
     error: invitationsError,
     refetch: refetchInvitations,
   } = useQuery({
-    queryKey: ["staff", "invitations", invitationStatusFilter],
+    queryKey: ["staff", "invitations", invitationStatusFilter, invitationsPage],
     queryFn: () =>
       fetchInvitations({
-        page: 1,
-        limit: 50,
+        page: invitationsPage,
+        limit: 20,
         status: invitationStatusFilter === "all" ? undefined : invitationStatusFilter,
       }),
   });
@@ -741,12 +744,24 @@ export default function StaffPage() {
             </Alert>
           )}
           {(!staffError || staffData) && (
-            <StaffTable
-              staff={filteredStaff}
-              isLoading={staffLoading}
-              onAssignments={handleAssignments}
-              staffRoute={staffRoute}
-            />
+            <>
+              <StaffTable
+                staff={filteredStaff}
+                isLoading={staffLoading}
+                onAssignments={handleAssignments}
+                staffRoute={staffRoute}
+              />
+              {staffData?.meta && staffData.meta.totalPages > 1 && (
+                <Pagination
+                  page={staffData.meta.page}
+                  totalPages={staffData.meta.totalPages}
+                  total={staffData.meta.total}
+                  limit={staffData.meta.limit}
+                  isLoading={staffLoading}
+                  onPageChange={setStaffPage}
+                />
+              )}
+            </>
           )}
         </CardContent>
       </Card>
@@ -791,16 +806,28 @@ export default function StaffPage() {
             </Alert>
           )}
           {(!invitationsError || invitationsData) && (
-            <InvitationsTable
-              invitations={invitationsData?.data ?? []}
-              isLoading={invitationsLoading}
-              onRevoke={(id) => {
-                if (confirm("Revoke this invitation?")) {
-                  revokeMutation.mutate(id);
-                }
-              }}
-              statusFilter={invitationStatusFilter}
-            />
+            <>
+              <InvitationsTable
+                invitations={invitationsData?.data ?? []}
+                isLoading={invitationsLoading}
+                onRevoke={(id) => {
+                  if (confirm("Revoke this invitation?")) {
+                    revokeMutation.mutate(id);
+                  }
+                }}
+                statusFilter={invitationStatusFilter}
+              />
+              {invitationsData?.meta && invitationsData.meta.totalPages > 1 && (
+                <Pagination
+                  page={invitationsData.meta.page}
+                  totalPages={invitationsData.meta.totalPages}
+                  total={invitationsData.meta.total}
+                  limit={invitationsData.meta.limit}
+                  isLoading={invitationsLoading}
+                  onPageChange={setInvitationsPage}
+                />
+              )}
+            </>
           )}
         </CardContent>
       </Card>

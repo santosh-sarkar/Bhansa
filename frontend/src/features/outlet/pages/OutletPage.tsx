@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Pagination } from '@/components/ui/pagination'
 import {
   Card,
   CardContent,
@@ -381,38 +382,16 @@ export default function OutletPage() {
                 </TableBody>
               </Table>
 
-              <div className="mt-4 flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-                <span>
-                  {total > 0
-                    ? `Showing ${(meta?.page ?? 1) === 1 ? 1 : ((meta?.page ?? 1) - 1) * (meta?.limit ?? PAGE_SIZE) + 1}–${Math.min(
-                        (meta?.page ?? 1) * (meta?.limit ?? PAGE_SIZE),
-                        total,
-                      )} of ${total}`
-                    : 'No outlets'}
-                  {isFetching && !isLoading ? ' · Updating…' : ''}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page <= 1 || isFetching}
-                  >
-                    Previous
-                  </Button>
-                  <span className="px-1">
-                    Page {meta?.page ?? page} of {totalPages || 1}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage((p) => p + 1)}
-                    disabled={page >= totalPages || isFetching}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
+              {meta && totalPages > 1 && (
+                <Pagination
+                  page={meta.page}
+                  totalPages={totalPages}
+                  total={total}
+                  limit={meta.limit}
+                  isLoading={isFetching}
+                  onPageChange={setPage}
+                />
+              )}
             </>
           )}
         </CardContent>
