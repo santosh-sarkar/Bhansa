@@ -94,7 +94,9 @@ export async function uploadMenuImage(file: MulterFile): Promise<UploadResult> {
       },
       (error, result) => {
         if (error) {
-          reject(new AppError('INTERNAL_ERROR', 'Failed to upload image to Cloudinary', 500));
+          // Log the actual Cloudinary error for debugging
+          console.error('Cloudinary upload error:', error);
+          reject(new AppError('INTERNAL_ERROR', `Failed to upload image to Cloudinary: ${error.message}`, 500));
           return;
         }
 

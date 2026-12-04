@@ -310,18 +310,33 @@ export async function deleteMenuItem(id: string): Promise<void> {
 export async function uploadMenuImage(file: File): Promise<{ url: string; publicId: string }> {
   const formData = new FormData()
   formData.append('file', file)
-  
+
+  const { tokenStore } = await import('@/lib/tokenStore')
+  const { useAuthStore } = await import('@/store/authStore')
+
+  const accessToken = tokenStore.accessToken
+  const outletId = useAuthStore.getState().getCurrentOutletId()
+
+  const headers: HeadersInit = {}
+  if (accessToken) {
+    headers['Authorization'] = `Bearer ${accessToken}`
+  }
+  if (outletId) {
+    headers['X-Outlet-Id'] = outletId
+  }
+
   const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/menu/items/upload/image`, {
     method: 'POST',
     credentials: 'include',
+    headers,
     body: formData,
   })
-  
+
   if (!response.ok) {
     const error = await response.json()
     throw new Error(error.error?.message ?? 'Failed to upload image')
   }
-  
+
   return response.json()
 }
 

@@ -6,11 +6,15 @@ import { emailWorker } from '@/jobs/email.queue';
 import { trialExpiryWorker, scheduleTrialExpiryJob } from '@/jobs/trialExpiry.queue';
 import { lowStockAlertWorker, scheduleLowStockAlertJob } from '@/jobs/lowStockAlert.queue';
 import { registerPaths } from '@/swagger';
+import { initializeCloudinary } from '@/services/cloudinary/cloudinary.service';
 import { logger } from '@/lib/logger';
 
 async function start(): Promise<void> {
   // Register all OpenAPI paths with the registry
   registerPaths();
+
+  // Initialize Cloudinary if credentials are available
+  initializeCloudinary();
 
   await connectRedis();
   logger.info('Redis connected');
