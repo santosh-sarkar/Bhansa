@@ -36,6 +36,8 @@ export const PERMISSIONS = [
   { code: 'inventory.wastage', description: 'Log wastage' },
   { code: 'inventory.view', description: 'View inventory and alerts' },
   { code: 'item.mark_unavailable', description: 'Mark item or ingredient out of stock' },
+  { code: 'notification.view', description: 'View notifications' },
+  { code: 'notification.create', description: 'Create notifications' },
 ] as const;
 
 const ALL_PERMISSION_CODES = PERMISSIONS.map((permission) => permission.code);
@@ -44,13 +46,20 @@ const ALL_PERMISSION_CODES = PERMISSIONS.map((permission) => permission.code);
 export const ROLE_PERMISSION_CODES: Record<string, readonly string[]> = {
   owner: ALL_PERMISSION_CODES,
   manager: ALL_PERMISSION_CODES.filter((code) => code !== 'billing.manage'),
-  waiter: ['order.create', 'order.update_status', 'order.cancel', 'payment.record'],
+  waiter: [
+    'order.create',
+    'order.update_status',
+    'order.cancel',
+    'payment.record',
+    'notification.view',
+  ],
   kitchen: [
     'order.update_status',
     'inventory.adjust',
     'inventory.wastage',
     'inventory.view',
     'item.mark_unavailable',
+    'notification.view',
   ],
 };
 
