@@ -29,10 +29,10 @@ export const createMenuItemSchema = z.object({
     name: z.string().min(1).max(100),
     description: z.string().max(500).optional(),
     image_url: z.string().url().max(500).optional().or(z.literal('')),
-    base_price: z.number().positive().max(999999.99),
-    is_veg: z.boolean().optional(),
-    prep_time_min: z.number().int().min(0).max(1440).optional(),
-    sort_order: z.number().int().min(0).default(0),
+    base_price: z.coerce.number().positive().max(999999.99),
+    is_veg: z.coerce.boolean().optional(),
+    prep_time_min: z.coerce.number().int().min(0).max(1440).optional(),
+    sort_order: z.coerce.number().int().min(0).default(0),
   }),
 });
 
@@ -45,11 +45,11 @@ export const updateMenuItemSchema = z.object({
     name: z.string().min(1).max(100).optional(),
     description: z.string().max(500).optional().nullable(),
     image_url: z.string().url().max(500).optional().or(z.literal('')).nullable(),
-    base_price: z.number().positive().max(999999.99).optional(),
-    is_veg: z.boolean().optional(),
-    prep_time_min: z.number().int().min(0).max(1440).optional(),
-    sort_order: z.number().int().min(0).optional(),
-    is_active: z.boolean().optional(),
+    base_price: z.coerce.number().positive().max(999999.99).optional(),
+    is_veg: z.coerce.boolean().optional(),
+    prep_time_min: z.coerce.number().int().min(0).max(1440).optional(),
+    sort_order: z.coerce.number().int().min(0).optional(),
+    is_active: z.coerce.boolean().optional(),
   }),
 });
 

@@ -119,7 +119,8 @@ export async function apiClient<T>(
   const accessToken = skipAuth ? null : await getAccessToken()
 
   const requestHeaders: HeadersInit = {
-    'Content-Type': 'application/json',
+    // Don't set Content-Type for FormData - browser sets it with boundary
+    ...(fetchOptions.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(outletId ? { 'X-Outlet-Id': outletId } : {}),
     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     ...headers,
