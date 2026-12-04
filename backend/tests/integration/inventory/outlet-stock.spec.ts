@@ -151,6 +151,28 @@ describe('Outlet Stock CRUD', () => {
       expect(res.status).toBe(404);
       expect(res.body.success).toBe(false);
     });
+
+    it('lists ingredients that do not have a stock row yet as zero quantity', async () => {
+      const zeroStockIngredient = await prisma.ingredient.create({
+        data: {
+          organization_id: tenantA.organization.id,
+          name: 'Zero Stock Ingredient',
+          unit: 'kg',
+        },
+      });
+
+      const res = await ownerAApi.get(
+        `/api/v1/inventory/outlets/${tenantA.outlet.id}/stock?search=Zero%20Stock`,
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.items).toHaveLength(1);
+      const item = res.body.data.items[0];
+      expect(item.ingredient_id).toBe(zeroStockIngredient.id);
+      expect(item.quantity).toBe('0');
+      expect(item.low_threshold).toBe('0');
+      expect(item.is_low).toBe(true);
+    });
   });
 
   describe('GET /api/v1/inventory/outlets/:outletId/stock/:ingredientId', () => {

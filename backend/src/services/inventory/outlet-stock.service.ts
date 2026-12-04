@@ -5,7 +5,7 @@ import {
   getManageableOutletIds,
   type StaffActor,
 } from '@/services/staff/access';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 
 /**
  * Stock is considered low when it is out of stock (zero or negative) or when
@@ -81,55 +81,57 @@ export async function listOutletStock(
     throw new AppError('FORBIDDEN', `No access to outlet ${outletId}`, 403);
   }
 
-  const where: Record<string, unknown> = {
-    outlet_id: outletId,
-  };
-
-  if (filters.search) {
-    where.ingredient = { name: { contains: filters.search, mode: 'insensitive' } };
-  }
-
-  // Fetch all items first, then apply is_low filter in memory
-  // This is because Prisma doesn't support field-to-field comparisons in where clauses
-  const [allItems] = await Promise.all([
-    prisma.outletStock.findMany({
-      where,
-      include: {
-        ingredient: {
-          select: { id: true, name: true, unit: true },
-        },
+  // Stock rows are created lazily by restock/adjustment/order flows, so an
+  // ingredient with no row yet should still appear with a zero quantity.
+  // Include active ingredients plus inactive ones that still hold stock.
+  const ingredients = await prisma.ingredient.findMany({
+    where: {
+      organization_id: actor.organization_id,
+      OR: [{ is_active: true }, { outletStock: { some: { outlet_id: outletId } } }],
+      ...(filters.search ? { name: { contains: filters.search, mode: 'insensitive' } } : {}),
+    },
+    select: {
+      id: true,
+      name: true,
+      unit: true,
+      outletStock: {
+        where: { outlet_id: outletId },
+        select: { quantity: true, low_threshold: true, updated_at: true },
       },
-      orderBy: { ingredient: { name: 'asc' } },
-    }),
-  ]);
+    },
+    orderBy: { name: 'asc' },
+  });
 
-  // Apply is_low filter in memory
-  let filteredItems = allItems;
-  if (filters.is_low !== undefined) {
-    filteredItems = allItems.filter((item) =>
-      filters.is_low
-        ? isLowStock(Number(item.quantity), Number(item.low_threshold))
-        : !isLowStock(Number(item.quantity), Number(item.low_threshold)),
-    );
-  }
+  const allItems = ingredients.map((ingredient) => {
+    const stock = ingredient.outletStock[0];
+    const quantity = stock?.quantity ?? new Prisma.Decimal(0);
+    const lowThreshold = stock?.low_threshold ?? new Prisma.Decimal(0);
 
-  // Apply pagination
+    return {
+      outlet_id: outletId,
+      ingredient_id: ingredient.id,
+      ingredient_name: ingredient.name,
+      ingredient_unit: ingredient.unit,
+      quantity,
+      low_threshold: lowThreshold,
+      is_low: isLowStock(Number(quantity), Number(lowThreshold)),
+      updated_at: stock?.updated_at ?? new Date(),
+    };
+  });
+
+  // Filter low stock in memory because Prisma cannot compare two columns.
+  const filteredItems =
+    filters.is_low === undefined
+      ? allItems
+      : allItems.filter((item) => (filters.is_low ? item.is_low : !item.is_low));
+
   const items = filteredItems.slice(
     (filters.page - 1) * filters.limit,
     filters.page * filters.limit,
   );
 
   return {
-    items: items.map((item) => ({
-      outlet_id: item.outlet_id,
-      ingredient_id: item.ingredient_id,
-      ingredient_name: item.ingredient.name,
-      ingredient_unit: item.ingredient.unit,
-      quantity: item.quantity,
-      low_threshold: item.low_threshold,
-      is_low: isLowStock(Number(item.quantity), Number(item.low_threshold)),
-      updated_at: item.updated_at,
-    })),
+    items,
     total: filteredItems.length,
     page: filters.page,
     limit: filters.limit,

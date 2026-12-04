@@ -928,7 +928,7 @@ function StockTab({ outletId }: { outletId: string }) {
             <div className="text-center py-8">
               <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
               <h3 className="text-lg font-medium text-foreground mb-2">No stock items</h3>
-              <p className="text-muted-foreground">Ingredients will appear here when added to this outlet.</p>
+              <p className="text-muted-foreground">Add ingredients to start tracking stock at this outlet.</p>
             </div>
           ) : (
             <>
