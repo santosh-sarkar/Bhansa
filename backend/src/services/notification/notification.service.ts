@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { AppError } from '@/errors/AppError';
 import { prisma } from '@/lib/prisma';
 import { getAccessibleOutletIds, type StaffActor } from '@/services/staff/access';
+import { getIO } from '@/lib/socket';
 
 export interface NotificationDetail {
   id: string;
@@ -49,7 +50,7 @@ export async function createNotification(
     },
   });
 
-  return {
+  const result = {
     id: notification.id,
     outlet_id: notification.outlet_id,
     user_id: notification.user_id,
@@ -60,6 +61,22 @@ export async function createNotification(
     outlet: notification.outlet,
     user: notification.user,
   };
+
+  // Emit real-time notification to user
+  if (notification.user_id) {
+    const io = getIO();
+    if (io) {
+      io.to(`user:${notification.user_id}`).emit('notification:new', {
+        notificationId: notification.id,
+        type: notification.type,
+        payload: notification.payload,
+        outletId: notification.outlet_id,
+        createdAt: notification.created_at.toISOString(),
+      });
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -98,7 +115,7 @@ export async function createOutletNotification(
     ),
   );
 
-  return notifications.map((n) => ({
+  const result = notifications.map((n) => ({
     id: n.id,
     outlet_id: n.outlet_id,
     user_id: n.user_id,
@@ -109,6 +126,22 @@ export async function createOutletNotification(
     outlet: n.outlet,
     user: n.user,
   }));
+
+  // Emit real-time notification to each recipient
+  const io = getIO();
+  if (io) {
+    for (const notification of notifications) {
+      io.to(`user:${notification.user_id}`).emit('notification:new', {
+        notificationId: notification.id,
+        type: notification.type,
+        payload: notification.payload,
+        outletId: notification.outlet_id,
+        createdAt: notification.created_at.toISOString(),
+      });
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -138,7 +171,7 @@ export async function createSuperAdminNotification(
     ),
   );
 
-  return notifications.map((n) => ({
+  const result = notifications.map((n) => ({
     id: n.id,
     outlet_id: n.outlet_id,
     user_id: n.user_id,
@@ -149,6 +182,22 @@ export async function createSuperAdminNotification(
     outlet: n.outlet,
     user: n.user,
   }));
+
+  // Emit real-time notification to each super admin
+  const io = getIO();
+  if (io) {
+    for (const notification of notifications) {
+      io.to(`user:${notification.user_id}`).emit('notification:new', {
+        notificationId: notification.id,
+        type: notification.type,
+        payload: notification.payload,
+        outletId: notification.outlet_id,
+        createdAt: notification.created_at.toISOString(),
+      });
+    }
+  }
+
+  return result;
 }
 
 /**

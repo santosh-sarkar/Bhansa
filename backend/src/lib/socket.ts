@@ -38,7 +38,8 @@ export function getIO(): Server | null {
  * Checks handshake.auth.token first, then Authorization header.
  */
 function extractAccessToken(socket: AuthenticatedSocket): string | undefined {
-  const authToken = socket.handshake.auth?.token;
+  const auth = socket.handshake.auth as Record<string, unknown> | undefined;
+  const authToken = auth?.token;
   if (typeof authToken === 'string' && authToken.length > 0) {
     return authToken;
   }
@@ -152,6 +153,10 @@ export function initializeSocketServer(httpServer: HttpServer): Server {
 
     if (socket.user) {
       logger.info({ userId: socket.user.id, socketId: socket.id }, 'Socket connected');
+
+      // Join user-specific room for direct notifications
+      void socket.join(`user:${socket.user.id}`);
+      logger.debug({ userId: socket.user.id, socketId: socket.id }, 'Joined user room');
     } else {
       logger.info({ socketId: socket.id }, 'Anonymous socket connected');
     }
@@ -328,6 +333,10 @@ export function emitToOutletManagers(
 
 export function emitToSession(io: Server, sessionId: string, event: string, data: unknown): void {
   io.to(`session:${sessionId}`).emit(event, data);
+}
+
+export function emitToUser(io: Server, userId: string, event: string, data: unknown): void {
+  io.to(`user:${userId}`).emit(event, data);
 }
 
 // Event types for type safety
