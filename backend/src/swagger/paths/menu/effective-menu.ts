@@ -4,15 +4,25 @@ import { registry } from '@/swagger';
 
 import { errorResponse, successResponse } from '@/swagger/schemas/common';
 
+const effectiveMenuItemOptionSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.string(),
+  name: z.string(),
+  price_delta: z.string(),
+  is_active: z.boolean(),
+});
+
 const effectiveMenuItemSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   description: z.string().nullable(),
   base_price: z.string(),
+  is_veg: z.boolean().nullable(),
   is_active: z.boolean(),
   image_url: z.string().nullable(),
   override_price: z.string().nullable(),
   is_available: z.boolean(),
+  options: z.array(effectiveMenuItemOptionSchema),
 });
 
 const effectiveMenuCategorySchema = z.object({

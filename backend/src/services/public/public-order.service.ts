@@ -38,6 +38,7 @@ export interface PublicOrderResult {
       unit_price: string;
       total_price: string;
       status: string;
+      options: Prisma.InputJsonValue;
     }>;
   };
   session: {
@@ -116,6 +117,13 @@ export async function placePublicOrder(
         base_price: string;
         override_price: string | null;
         is_available: boolean;
+        options: Array<{
+          id: string;
+          kind: string;
+          name: string;
+          price_delta: string;
+          is_active: boolean;
+        }>;
       };
       categoryName: string;
     }
@@ -176,20 +184,48 @@ export async function placePublicOrder(
     }
 
     // Use override price if available, otherwise base price
-    const price = found.item.override_price
+    const basePrice = found.item.override_price
       ? new Prisma.Decimal(found.item.override_price)
       : new Prisma.Decimal(found.item.base_price);
-    const lineTotal = price.mul(inputItem.quantity);
+
+    // Validate selected options and calculate their price contribution per unit
+    const selectedOptions = (inputItem.options ?? []).map((inputOption) => {
+      const option = found.item.options.find((candidate) => candidate.id === inputOption.optionId);
+
+      if (!option) {
+        throw new AppError(
+          'VALIDATION_ERROR',
+          `Option ${inputOption.optionId} is not available for ${found.item.name}`,
+          400,
+        );
+      }
+
+      return {
+        optionId: option.id,
+        name: option.name,
+        kind: option.kind,
+        priceDelta: option.price_delta,
+        quantity: inputOption.quantity,
+      };
+    });
+
+    const optionsDeltaPerUnit = selectedOptions.reduce(
+      (sum, option) => sum.add(new Prisma.Decimal(option.priceDelta).mul(option.quantity)),
+      new Prisma.Decimal(0),
+    );
+
+    const unitPrice = basePrice.add(optionsDeltaPerUnit);
+    const lineTotal = unitPrice.mul(inputItem.quantity);
 
     orderItems.push({
       menu_item_id: inputItem.menuItemId,
       outlet_id: session.outlet_id,
       item_name: found.item.name,
       quantity: inputItem.quantity,
-      unit_price: price,
+      unit_price: unitPrice,
       line_total: lineTotal,
       status: 'placed',
-      options: inputItem.options ?? [],
+      options: selectedOptions,
     });
 
     subtotal = subtotal.add(lineTotal);

@@ -26,6 +26,14 @@ const outletSchema = z.object({
   service_charge_percent: z.string(),
 });
 
+const orderItemOptionSchema = z.object({
+  optionId: z.string().uuid(),
+  name: z.string(),
+  kind: z.string(),
+  priceDelta: z.string(),
+  quantity: z.number().int(),
+});
+
 const orderItemSchema = z.object({
   id: z.string().uuid(),
   menu_item_id: z.string().uuid(),
@@ -34,6 +42,7 @@ const orderItemSchema = z.object({
   unit_price: z.string(),
   total_price: z.string(),
   status: z.string(),
+  options: z.array(orderItemOptionSchema),
 });
 
 const orderSchema = z.object({

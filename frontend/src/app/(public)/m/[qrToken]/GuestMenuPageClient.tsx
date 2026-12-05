@@ -44,7 +44,7 @@ const statusConfig: Record<OrderStatus, { label: string; icon: React.ReactNode; 
 
 export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: GuestMenuResponse; qrToken: string }) {
   const queryClient = useQueryClient()
-  const [activeTab, setActiveTab] = useState(initialMenu.categories[0]?.id ?? '')
+  const [activeTab, setActiveTab] = useState(initialMenu.categories?.[0]?.id ?? '')
   const [cartOpen, setCartOpen] = useState(false)
   const [cart, setCart] = useState<CartItem[]>([])
   const [isPlacingOrder, setIsPlacingOrder] = useState(false)
@@ -163,7 +163,8 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
     await placeOrderMutation.mutateAsync({ items })
   }
 
-  const activeCategory = menu.categories.find(c => c.id === activeTab) ?? menu.categories[0]
+  const categories = menu.categories ?? []
+  const activeCategory = categories.find(c => c.id === activeTab) ?? categories[0]
 
   if (sessionLoading) {
     return (
@@ -220,7 +221,7 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
           <div className="container mx-auto px-4">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <TabsList className="!flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1" role="tablist">
-                {menu.categories.map(category => (
+                {categories.map(category => (
                   <TabsTrigger 
                     key={category.id} 
                     value={category.id} 
@@ -238,11 +239,17 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
       {/* Menu Content */}
       <main className="flex-1 overflow-y-auto pb-24">
         <div className="container mx-auto px-4 py-6">
-          {activeCategory?.items.length === 0 ? (
+          {!activeCategory || activeCategory.items.length === 0 ? (
             <div className="text-center py-12">
               <HelpCircle className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-2">No items in this category</h3>
-              <p className="text-muted-foreground">Check back later or try another category.</p>
+              <h3 className="text-lg font-medium mb-2">
+                {categories.length === 0 ? 'Menu unavailable' : 'No items in this category'}
+              </h3>
+              <p className="text-muted-foreground">
+                {categories.length === 0
+                  ? 'This outlet has no available menu items right now.'
+                  : 'Check back later or try another category.'}
+              </p>
             </div>
           ) : (
             <div className="space-y-6">

@@ -9,6 +9,14 @@ import {
 import { getIO } from '@/lib/socket';
 import { emitToOutletWaiters, emitToOutletKitchen, emitToOutletManagers } from '@/lib/socket';
 
+export interface EffectiveMenuOption {
+  id: string;
+  kind: string;
+  name: string;
+  price_delta: string;
+  is_active: boolean;
+}
+
 export interface EffectiveMenuCategory {
   id: string;
   name: string;
@@ -18,10 +26,12 @@ export interface EffectiveMenuCategory {
     name: string;
     description: string | null;
     base_price: string;
+    is_veg: boolean | null;
     is_active: boolean;
     image_url: string | null;
     override_price: string | null;
     is_available: boolean;
+    options: EffectiveMenuOption[];
   }>;
 }
 
@@ -437,6 +447,17 @@ export async function getEffectiveMenuForOutlet(outletId: string): Promise<Effec
           deleted_at: null,
         },
         include: {
+          options: {
+            where: { is_active: true },
+            select: {
+              id: true,
+              kind: true,
+              name: true,
+              price_delta: true,
+              is_active: true,
+            },
+            orderBy: { name: 'asc' },
+          },
           outletOverrides: {
             where: { outlet_id: outletId },
             select: {
@@ -469,10 +490,18 @@ export async function getEffectiveMenuForOutlet(outletId: string): Promise<Effec
           name: item.name,
           description: item.description,
           base_price: item.base_price.toString(),
+          is_veg: item.is_veg,
           is_active: item.is_active,
           image_url: item.image_url,
           override_price: override?.price_override?.toString() ?? null,
           is_available: effectiveAvailable,
+          options: item.options.map((option) => ({
+            id: option.id,
+            kind: option.kind,
+            name: option.name,
+            price_delta: option.price_delta.toString(),
+            is_active: option.is_active,
+          })),
         };
       })
       // Filter out items that are not available at this outlet

@@ -198,8 +198,10 @@ describe('Public Sessions', () => {
 
       expect(res2.body.data.session.id).toBe(sessionId1);
 
-      // When joining existing session, no new guest cookie is set (session already has one)
-      // This is expected behavior
+      // Joining an existing session issues a fresh guest cookie for this client
+      const cookies2 = res2.headers['set-cookie'] as string[] | string | undefined;
+      const cookieArray2 = Array.isArray(cookies2) ? cookies2 : cookies2 ? [cookies2] : [];
+      expect(cookieArray2.some((c: string) => c.startsWith('guest_token='))).toBe(true);
     });
 
     it('returns 400 for missing qrToken', async () => {

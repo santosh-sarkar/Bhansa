@@ -68,6 +68,7 @@ export interface CurrentSessionResult {
       unit_price: string;
       total_price: string;
       status: string;
+      options: Prisma.JsonValue;
     }>;
   }>;
 }
@@ -127,7 +128,18 @@ export async function startOrJoinTableSession(
   });
 
   if (existingSession) {
-    // Join existing session - no need to update guest_token if already set
+    // Join existing session. Guest tokens are stored hashed and cannot be
+    // recovered, so issue a fresh token for this device and rotate the hash.
+    const guestToken = generateSecureToken();
+    const guestTokenHash = hashToken(guestToken);
+
+    await prisma.tableSession.update({
+      where: { id: existingSession.id },
+      data: { guest_token: guestTokenHash },
+    });
+
+    setGuestCookie(res, guestToken);
+
     return {
       session: {
         id: existingSession.id,
@@ -234,6 +246,7 @@ export async function getCurrentSession(req: Request): Promise<CurrentSessionRes
         unit_price: Prisma.Decimal;
         line_total: Prisma.Decimal;
         status: string;
+        options: Prisma.JsonValue;
       }>;
     }>;
   }
@@ -273,6 +286,7 @@ export async function getCurrentSession(req: Request): Promise<CurrentSessionRes
               unit_price: true,
               line_total: true,
               status: true,
+              options: true,
             },
           },
         },
@@ -321,6 +335,7 @@ export async function getCurrentSession(req: Request): Promise<CurrentSessionRes
         unit_price: item.unit_price.toString(),
         total_price: item.line_total.toString(),
         status: item.status,
+        options: Array.isArray(item.options) ? item.options : [],
       })),
     })),
   };
