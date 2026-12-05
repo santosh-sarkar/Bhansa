@@ -11,6 +11,10 @@ export interface PublicTableResolution {
     status: string;
     is_active: boolean;
   };
+  organization: {
+    id: string;
+    name: string;
+  };
   outlet: {
     id: string;
     name: string;
@@ -61,6 +65,12 @@ export async function resolveQrToken(qrToken: string): Promise<PublicTableResolu
           service_charge_percent: true,
           is_active: true,
           deleted_at: true,
+          organization: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
         },
       },
     },
@@ -86,6 +96,10 @@ export async function resolveQrToken(qrToken: string): Promise<PublicTableResolu
       qr_token: table.qr_token,
       status: table.status,
       is_active: table.is_active,
+    },
+    organization: {
+      id: table.outlet.organization.id,
+      name: table.outlet.organization.name,
     },
     outlet: {
       id: table.outlet.id,

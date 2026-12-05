@@ -196,12 +196,13 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-sm border-b border-border">
         <div className="container mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-              <ShoppingCart className="h-5 w-5 text-primary-foreground" />
-            </div>
             <div>
-              <h1 className="font-heading text-lg font-bold">{menu.outlet.name}</h1>
-              <p className="text-xs text-muted-foreground">Table {menu.table.label}</p>
+              <h1 className="font-heading text-lg font-bold text-primary">
+                {menu.organization?.name ?? menu.outlet.name}
+              </h1>
+              <p className="text-xs font-medium text-primary/80">
+                {menu.outlet.name} · Table {menu.table.label}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -224,26 +225,26 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
             </Button>
           </div>
         </div>
-        
-        {/* Category Tabs */}
-        <div className="border-b border-border bg-background sticky top-14 z-30">
-          <div className="container mx-auto px-4">
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="!flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1" role="tablist">
-                {categories.map(category => (
-                  <TabsTrigger 
-                    key={category.id} 
-                    value={category.id} 
-                    className="!flex-none h-9 gap-1.5 whitespace-nowrap px-3 text-sm font-medium data-active:!bg-primary data-active:!text-primary-foreground"
-                  >
-                    {category.name}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-        </div>
       </header>
+
+      {/* Category Tabs */}
+      <div className="sticky top-14 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
+        <div className="container mx-auto px-4 py-2">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="!flex w-full justify-start gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
+              {categories.map(category => (
+                <TabsTrigger 
+                  key={category.id} 
+                  value={category.id} 
+                  className="!flex-none h-9 gap-1.5 whitespace-nowrap px-3 text-sm font-medium data-active:!bg-primary data-active:!text-primary-foreground"
+                >
+                  {category.name}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+      </div>
 
       {/* Menu Content */}
       <main className="flex-1 overflow-y-auto pb-24">

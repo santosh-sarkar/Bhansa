@@ -13,6 +13,10 @@ export interface GuestMenuResponse {
     taxPercent: number
     serviceChargePercent: number
   }
+  organization: {
+    id: string
+    name: string
+  }
   categories: Array<{
     id: string
     name: string
@@ -153,6 +157,10 @@ interface RawMenuResponse {
     tax_percent: string
     service_charge_percent: string
   }
+  organization: {
+    id: string
+    name: string
+  } | undefined
   effective_menu: {
     categories: RawMenuCategory[]
   }
@@ -259,6 +267,10 @@ function mapMenu(response: RawMenuResponse): GuestMenuResponse {
       name: response.outlet.name,
       taxPercent: Number(response.outlet.tax_percent),
       serviceChargePercent: Number(response.outlet.service_charge_percent),
+    },
+    organization: {
+      id: response.organization?.id ?? response.outlet.id,
+      name: response.organization?.name ?? response.outlet.name,
     },
     categories: response.effective_menu.categories.map((category) => ({
       id: category.id,

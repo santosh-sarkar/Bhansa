@@ -10,12 +10,13 @@ export async function generateMetadata({ params }: { params: Promise<{ qrToken: 
   const { qrToken } = await params
   try {
     const menu = await fetchGuestMenu(qrToken)
+    const restaurantName = menu.organization?.name ?? menu.outlet.name
     return {
-      title: `${menu.outlet.name} - Menu`,
-      description: `Browse the menu at ${menu.outlet.name}`,
+      title: `${restaurantName} - Menu`,
+      description: `Browse the menu at ${restaurantName} (${menu.outlet.name})`,
       openGraph: {
-        title: `${menu.outlet.name} - Menu`,
-        description: `Browse the menu at ${menu.outlet.name}`,
+        title: `${restaurantName} - Menu`,
+        description: `Browse the menu at ${restaurantName} (${menu.outlet.name})`,
         type: 'website',
       },
     }

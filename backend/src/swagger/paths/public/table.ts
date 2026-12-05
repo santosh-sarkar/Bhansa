@@ -14,6 +14,10 @@ const publicTableResolutionSchema = z.object({
     status: z.string(),
     is_active: z.boolean(),
   }),
+  organization: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+  }),
   outlet: z.object({
     id: z.string().uuid(),
     name: z.string(),
