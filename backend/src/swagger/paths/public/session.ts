@@ -122,6 +122,7 @@ registry.registerPath({
   summary: 'Request the bill for the current session',
   description:
     'Requests a bill for the current guest session, changing session status to bill_requested and table status to needs_bill. ' +
+    'The session must have at least one order and all orders must be served before the bill can be requested. ' +
     'Requires the guest_token cookie set by POST /api/v1/public/sessions.',
   security: [{ bearerAuth: [] }],
   responses: {

@@ -91,6 +91,9 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
     mutationFn: () => requestBill(),
     onSuccess: () => {
       setError(null)
+      queryClient.setQueryData<GuestSessionResponse>(['guest', 'session', qrToken], (current) =>
+        current ? { ...current, sessionStatus: 'bill_requested' } : current
+      )
     },
     onError: (err: Error) => {
       setError(err.message)
@@ -103,6 +106,13 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
   }, 0)
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0)
+
+  const orders = session?.orders ?? []
+  const allOrdersServed =
+    orders.length > 0 && orders.every(o => o.status === 'served' || o.status === 'completed')
+  const billRequested = session?.sessionStatus === 'bill_requested'
+  const canRequestBill =
+    allOrdersServed && session?.sessionStatus === 'open' && cart.length === 0
 
   const addToCart = (item: typeof menu.categories[0]['items'][0], selectedOptions: Array<{ optionId: string; name: string; priceDelta: number; quantity: number }> = []) => {
     setCart(prev => {
@@ -337,6 +347,31 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
               <Button variant="outline" className="w-full" onClick={() => setShowOrderTracking(false)}>
                 Continue Browsing
               </Button>
+              {billRequested && (
+                <Button variant="secondary" className="w-full" disabled>
+                  <Check className="h-4 w-4 mr-2" />
+                  Bill Requested
+                </Button>
+              )}
+              {canRequestBill && (
+                <Button
+                  className="w-full"
+                  onClick={() => requestBillMutation.mutate()}
+                  disabled={requestBillMutation.isPending}
+                >
+                  {requestBillMutation.isPending ? (
+                    <> <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Requesting Bill... </>
+                  ) : (
+                    <> Request Bill <Heart className="h-4 w-4 ml-2" /> </>
+                  )}
+                </Button>
+              )}
+              {error && (
+                <Alert variant="destructive" className="mt-2 w-full">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
             </SheetFooter>
           </SheetContent>
         </Sheet>
@@ -419,20 +454,6 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
                 )}
               </Button>
             ) : null}
-            {session && (
-              <Button 
-                variant="outline" 
-                className="w-full mt-2" 
-                onClick={() => requestBillMutation.mutate()}
-                disabled={requestBillMutation.isPending}
-              >
-                {requestBillMutation.isPending ? (
-                  <> <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Requesting Bill... </>
-                ) : (
-                  <> Request Bill <Heart className="h-4 w-4 ml-2" /> </>
-                )}
-              </Button>
-            )}
             {error && (
               <Alert variant="destructive" className="mt-4 w-full">
                 <AlertCircle className="h-4 w-4" />

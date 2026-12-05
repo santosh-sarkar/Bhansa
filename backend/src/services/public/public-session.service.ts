@@ -357,11 +357,14 @@ export async function requestBillPublic(req: Request): Promise<{ success: boolea
   const guestTokenHash = hashToken(guestToken);
 
   const session = await prisma.tableSession.findFirst({
-    where: {
-      guest_token: guestTokenHash,
-      status: { not: 'closed' },
+    where: { guest_token: guestTokenHash },
+    include: {
+      table: true,
+      orders: {
+        where: { status: { notIn: ['cancelled'] } },
+        select: { id: true, status: true },
+      },
     },
-    include: { table: true },
   });
 
   if (!session) {
@@ -374,6 +377,22 @@ export async function requestBillPublic(req: Request): Promise<{ success: boolea
 
   if (session.status === 'closed') {
     throw new AppError('VALIDATION_ERROR', 'Session already closed', 400);
+  }
+
+  if (session.orders.length === 0) {
+    throw new AppError('VALIDATION_ERROR', 'Place an order before requesting the bill', 400);
+  }
+
+  const hasUnservedOrders = session.orders.some(
+    (order) => order.status !== 'served' && order.status !== 'completed',
+  );
+
+  if (hasUnservedOrders) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'All orders must be served before requesting the bill',
+      400,
+    );
   }
 
   await prisma.$transaction(async (tx) => {

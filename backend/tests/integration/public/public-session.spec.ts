@@ -326,6 +326,7 @@ describe('Public Sessions', () => {
     describe('POST /api/v1/public/sessions/current/bill-request', () => {
       let billSessionCookie = '';
       let billTableId = '';
+      let billSessionId = '';
 
       beforeAll(async () => {
         // Create a table and session for bill request tests
@@ -352,6 +353,131 @@ describe('Public Sessions', () => {
         const foundBillCookie = billCookieArray.find((c: string) => c.startsWith('guest_token='));
         if (!foundBillCookie) throw new Error('Bill guest token cookie not found');
         billSessionCookie = foundBillCookie!.split(';')[0] as string;
+        billSessionId = billSession.body.data.session.id;
+
+        const item = await prisma.menuItem.findFirstOrThrow({
+          where: { organization_id: tenantA.organization.id, name: 'Test Item' },
+        });
+
+        await prisma.order.create({
+          data: {
+            outlet_id: tenantA.outlet.id,
+            order_number: 9000,
+            order_type: 'dine_in',
+            status: 'served',
+            session_id: billSessionId,
+            table_id: billTableId,
+            subtotal: '100.00',
+            tax_amount: '13.00',
+            discount_amount: '0',
+            total: '113.00',
+            idempotency_key: 'bill-request-served-order',
+            items: {
+              create: [
+                {
+                  menu_item_id: item.id,
+                  outlet_id: tenantA.outlet.id,
+                  item_name: item.name,
+                  quantity: 1,
+                  unit_price: '100.00',
+                  line_total: '100.00',
+                  status: 'served',
+                },
+              ],
+            },
+          },
+        });
+      });
+
+      it('returns 400 when there are no orders', async () => {
+        const table = await prisma.diningTable.create({
+          data: {
+            outlet_id: tenantA.outlet.id,
+            label: 'No Orders Table',
+            qr_token: 'qr-bill-no-orders',
+          },
+        });
+
+        const sessionRes = await request(app)
+          .post('/api/v1/public/sessions')
+          .send({ qrToken: table.qr_token })
+          .expect(201);
+
+        const cookies = sessionRes.headers['set-cookie'] as string[] | string | undefined;
+        const cookieArray = Array.isArray(cookies) ? cookies : cookies ? [cookies] : [];
+        const cookie = cookieArray.find((c: string) => c.startsWith('guest_token='))!;
+
+        const res = await request(app)
+          .post('/api/v1/public/sessions/current/bill-request')
+          .set('Cookie', cookie)
+          .send({})
+          .expect(400);
+
+        expect(res.body.success).toBe(false);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+        expect(res.body.error.message).toContain('order');
+      });
+
+      it('returns 400 when orders are not served', async () => {
+        const table = await prisma.diningTable.create({
+          data: {
+            outlet_id: tenantA.outlet.id,
+            label: 'Unserved Orders Table',
+            qr_token: 'qr-bill-unserved-orders',
+          },
+        });
+
+        const sessionRes = await request(app)
+          .post('/api/v1/public/sessions')
+          .send({ qrToken: table.qr_token })
+          .expect(201);
+
+        const cookies = sessionRes.headers['set-cookie'] as string[] | string | undefined;
+        const cookieArray = Array.isArray(cookies) ? cookies : cookies ? [cookies] : [];
+        const cookie = cookieArray.find((c: string) => c.startsWith('guest_token='))!;
+
+        const item = await prisma.menuItem.findFirstOrThrow({
+          where: { organization_id: tenantA.organization.id, name: 'Test Item' },
+        });
+
+        await prisma.order.create({
+          data: {
+            outlet_id: tenantA.outlet.id,
+            order_number: 9001,
+            order_type: 'dine_in',
+            status: 'preparing',
+            session_id: sessionRes.body.data.session.id,
+            table_id: table.id,
+            subtotal: '100.00',
+            tax_amount: '13.00',
+            discount_amount: '0',
+            total: '113.00',
+            idempotency_key: 'bill-request-unserved-order',
+            items: {
+              create: [
+                {
+                  menu_item_id: item.id,
+                  outlet_id: tenantA.outlet.id,
+                  item_name: item.name,
+                  quantity: 1,
+                  unit_price: '100.00',
+                  line_total: '100.00',
+                  status: 'preparing',
+                },
+              ],
+            },
+          },
+        });
+
+        const res = await request(app)
+          .post('/api/v1/public/sessions/current/bill-request')
+          .set('Cookie', cookie)
+          .send({})
+          .expect(400);
+
+        expect(res.body.success).toBe(false);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+        expect(res.body.error.message).toContain('served');
       });
 
       it('requests the bill successfully', async () => {
