@@ -282,11 +282,11 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
       {session?.orders.length && session.orders.length > 0 && (
         <Sheet open={showOrderTracking} onOpenChange={setShowOrderTracking}>
           <SheetContent side="right" className="w-full sm:max-w-md">
-            <SheetHeader>
+            <SheetHeader className="shrink-0">
               <SheetTitle>Your Orders</SheetTitle>
             </SheetHeader>
-            <ScrollArea className="flex-1">
-              <div className="space-y-4 py-4">
+            <ScrollArea className="min-h-0 flex-1 overflow-hidden">
+              <div className="space-y-4 px-4 py-4">
                 {session.orders.map(order => {
                   const config = getOrderStatusConfig(order.status)
                   return (
@@ -334,7 +334,7 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
                 })}
               </div>
             </ScrollArea>
-            <SheetFooter className="border-t p-4">
+            <SheetFooter className="shrink-0 border-t bg-popover p-4">
               <Button variant="outline" className="w-full" onClick={() => setShowOrderTracking(false)}>
                 Continue Browsing
               </Button>
