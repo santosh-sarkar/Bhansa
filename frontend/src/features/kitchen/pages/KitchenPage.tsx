@@ -65,6 +65,28 @@ function formatTime(dateString: string): string {
   return new Date(dateString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
+function formatOrderItemOptions(options: unknown): string {
+  if (!options) return ''
+
+  const list = Array.isArray(options) ? options : [options]
+
+  return list
+    .map((option) => {
+      if (!option || typeof option !== 'object') return null
+
+      const entry = option as Record<string, unknown>
+      const name = typeof entry.name === 'string' ? entry.name : null
+      if (!name) return null
+
+      const quantity = typeof entry.quantity === 'number' ? entry.quantity : 1
+      const prefix = entry.kind === 'addon' ? '+' : ''
+
+      return quantity > 1 ? `${prefix}${name} ×${quantity}` : `${prefix}${name}`
+    })
+    .filter((label): label is string => Boolean(label))
+    .join(', ')
+}
+
 function KitchenColumn({ status, title, items, onUpdateStatus, isLoading }: {
   status: OrderItemStatus
   title: string
@@ -140,17 +162,13 @@ function KitchenColumn({ status, title, items, onUpdateStatus, isLoading }: {
                       <p className="text-xs text-muted-foreground italic truncate">{item.notes}</p>
                     )}
                     {(() => {
-                      if (item.options && typeof item.options === 'object' && item.options !== null) {
-                        const opts = item.options as Record<string, unknown>
-                        if (Object.keys(opts).length > 0) {
-                          return (
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {JSON.stringify(opts)}
-                            </p>
-                          )
-                        }
-                      }
-                      return null
+                      const optionsLabel = formatOrderItemOptions(item.options)
+                      if (!optionsLabel) return null
+                      return (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {optionsLabel}
+                        </p>
+                      )
                     })()}
                   </div>
                   <Badge variant="secondary" className={cn(itemStatusColors[item.status], 'flex-shrink-0')}>
