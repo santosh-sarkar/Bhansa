@@ -60,6 +60,7 @@ export interface Bill {
   id: string
   outlet_id: string
   outlet_name: string
+  organization_name: string
   session_id: string | null
   table_id: string | null
   table_label: string | null

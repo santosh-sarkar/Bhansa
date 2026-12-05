@@ -463,6 +463,10 @@ function QRCodeDialog() {
 
   const queryClient = useQueryClient()
   const outletId = queryClient.getQueryData(['outletId']) as string
+  const { user } = useAuthStore()
+  const restaurantName = user?.organizationName ?? ''
+  const outletName =
+    user?.assignments.find((assignment) => assignment.isActive && assignment.outletId === outletId)?.outletName ?? ''
 
   const handleOpen = async (e: CustomEvent<string>) => {
     const tableId = e.detail
@@ -500,14 +504,54 @@ function QRCodeDialog() {
     }
   }, [outletId])
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     if (!qrData) return
-    const url = URL.createObjectURL(qrData.blob)
-    const printWindow = window.open(url, '_blank')
-    printWindow?.addEventListener('load', () => {
-      printWindow?.print()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = reject
+      reader.readAsDataURL(qrData.blob)
     })
+
+    const printWindow = window.open('', '_blank')
+    if (!printWindow) {
+      alert('Allow pop-ups to print the QR code')
+      return
+    }
+
+    const escape = (value: string) =>
+      value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const restaurant = escape(restaurantName || outletName || 'Menu')
+    const branch = escape(outletName)
+    const table = escape(qrData.table.label)
+
+    printWindow.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>${restaurant} - ${table}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 40px; font-family: Arial, sans-serif; color: #111; text-align: center; }
+    h1 { margin: 0; font-size: 30px; }
+    .branch { margin: 6px 0 0; font-size: 16px; color: #555; }
+    h2 { margin: 32px 0 20px; font-size: 22px; }
+    img { width: 260px; height: 260px; border: 1px solid #ddd; border-radius: 8px; }
+    .hint { margin-top: 20px; font-size: 13px; color: #666; }
+    @media print { body { padding: 20px; } }
+  </style>
+</head>
+<body>
+  <h1>${restaurant}</h1>
+  ${branch ? `<p class="branch">${branch}</p>` : ''}
+  <h2>${table}</h2>
+  <img src="${dataUrl}" alt="QR code for ${table}">
+  <p class="hint">Scan to view the menu and order</p>
+</body>
+</html>`)
+    printWindow.document.close()
+    printWindow.focus()
+    printWindow.setTimeout(() => printWindow.print(), 250)
   }
 
   const handleDownload = () => {
@@ -545,6 +589,8 @@ function QRCodeDialog() {
         <DialogHeader>
           <DialogTitle>QR Code for {qrData.table.label}</DialogTitle>
           <DialogDescription>
+            {restaurantName || outletName || 'Menu'}
+            {restaurantName && outletName ? ` · ${outletName}` : ''} · {qrData.table.label}.
             Scan to open the menu. Right-click to save or use the buttons below.
           </DialogDescription>
         </DialogHeader>

@@ -24,7 +24,7 @@ export function lowStockAlertTemplate(
     .join('');
 
   return {
-    subject: `⚠️ Low Stock Alert: ${alerts.length} item${alerts.length === 1 ? '' : 's'} at ${outletName}`,
+    subject: `⚠️ Low Stock Alert: ${alerts.length} item${alerts.length === 1 ? '' : 's'} at ${organizationName} (${outletName})`,
     html: `
 <!DOCTYPE html>
 <html>

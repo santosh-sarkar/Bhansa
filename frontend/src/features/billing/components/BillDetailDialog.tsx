@@ -143,7 +143,7 @@ export function BillDetailDialog({ billId, onClose }: BillDetailDialogProps) {
                 Invoice {bill.invoice_number}
               </DialogTitle>
               <DialogDescription>
-                {bill.table_label ? `Table: ${bill.table_label}` : 'Walk-in'} • {formatDate(bill.created_at)}
+                {`${bill.organization_name || bill.outlet_name}${bill.organization_name && bill.organization_name !== bill.outlet_name ? ` · ${bill.outlet_name}` : ''} · ${bill.table_label ? `Table: ${bill.table_label}` : 'Walk-in'}`} • {formatDate(bill.created_at)}
               </DialogDescription>
             </div>
             <div className="flex items-center gap-2">
@@ -160,12 +160,16 @@ export function BillDetailDialog({ billId, onClose }: BillDetailDialogProps) {
 
           <div className="space-y-4 py-4">
             {/* Status & Info */}
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <Label>Status</Label>
                 <div>
                   <BillStatusBadge status={bill.status} />
                 </div>
+              </div>
+              <div>
+                <Label>Restaurant</Label>
+                <p className="font-medium">{bill.organization_name || bill.outlet_name}</p>
               </div>
               <div>
                 <Label>Outlet</Label>

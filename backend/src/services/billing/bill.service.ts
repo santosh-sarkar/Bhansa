@@ -11,6 +11,7 @@ export interface BillDetail {
   id: string;
   outlet_id: string;
   outlet_name: string;
+  organization_name: string;
   session_id: string | null;
   table_id: string | null;
   table_label: string | null;
@@ -78,6 +79,11 @@ export async function generateBillForSession(
           tax_percent: true,
           service_charge_percent: true,
           organization_id: true,
+          organization: {
+            select: {
+              name: true,
+            },
+          },
         },
       },
       orders: {
@@ -227,6 +233,7 @@ export async function generateBillForSession(
     id: bill.id,
     outlet_id: bill.outlet_id,
     outlet_name: bill.outlet.name,
+    organization_name: session.outlet.organization.name,
     session_id: bill.session_id,
     table_id: session.table_id,
     table_label: session.table?.label ?? null,
@@ -278,7 +285,7 @@ export async function getBillById(actor: StaffActor, billId: string): Promise<Bi
   const bill = await prisma.bill.findUnique({
     where: { id: billId },
     include: {
-      outlet: { select: { name: true, organization_id: true } },
+      outlet: { select: { name: true, organization_id: true, organization: { select: { name: true } } } },
       session: {
         include: {
           table: true,
@@ -325,6 +332,7 @@ export async function getBillById(actor: StaffActor, billId: string): Promise<Bi
     id: bill.id,
     outlet_id: bill.outlet_id,
     outlet_name: bill.outlet.name,
+    organization_name: bill.outlet.organization.name,
     session_id: bill.session_id,
     table_id: bill.session?.table?.id ?? null,
     table_label: bill.session?.table?.label ?? null,
@@ -414,7 +422,7 @@ export async function listBills(
     prisma.bill.findMany({
       where,
       include: {
-        outlet: { select: { name: true } },
+        outlet: { select: { name: true, organization: { select: { name: true } } } },
         session: { select: { table: { select: { id: true, label: true } } } },
       },
       orderBy: { created_at: 'desc' },
@@ -429,6 +437,7 @@ export async function listBills(
       id: bill.id,
       outlet_id: bill.outlet_id,
       outlet_name: bill.outlet.name,
+      organization_name: bill.outlet.organization.name,
       session_id: bill.session_id,
       table_id: bill.session?.table?.id ?? null,
       table_label: bill.session?.table?.label ?? null,
@@ -473,6 +482,11 @@ export async function getBillInvoiceHtml(actor: StaffActor, billId: string): Pro
           organization_id: true,
           tax_percent: true,
           service_charge_percent: true,
+          organization: {
+            select: {
+              name: true,
+            },
+          },
         },
       },
       session: {
@@ -594,6 +608,7 @@ export async function getBillInvoiceHtml(actor: StaffActor, billId: string): Pro
     .invoice { max-width: 800px; margin: 0 auto; padding: 20px; }
     .header { display: flex; justify-content: space-between; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 15px; }
     .company-info h1 { font-size: 24px; font-weight: bold; margin-bottom: 5px; }
+    .company-info .branch { font-size: 14px; font-weight: bold; color: #555; margin-bottom: 5px; }
     .company-info p { font-size: 11px; color: #666; }
     .invoice-title { text-align: right; }
     .invoice-title h2 { font-size: 28px; font-weight: bold; color: #333; }
@@ -629,7 +644,8 @@ export async function getBillInvoiceHtml(actor: StaffActor, billId: string): Pro
   <div class="invoice">
     <div class="header">
       <div class="company-info">
-        <h1>${outlet.name}</h1>
+        <h1>${outlet.organization.name}</h1>
+        <p class="branch">${outlet.name}</p>
         ${outlet.address ? `<p>${outlet.address}</p>` : ''}
         ${outlet.phone ? `<p>Phone: ${outlet.phone}</p>` : ''}
       </div>
