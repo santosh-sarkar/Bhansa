@@ -12,7 +12,6 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Plus, Minus, ShoppingCart, X, Check, Loader2, Heart, HelpCircle, AlertCircle, Truck, Package, CheckCircle, Clock, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -346,11 +345,11 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
       {/* Cart Sheet */}
       <Sheet open={cartOpen} onOpenChange={setCartOpen}>
         <SheetContent side="right" className="w-full sm:max-w-sm">
-          <SheetHeader>
+          <SheetHeader className="shrink-0">
             <SheetTitle>Your Order</SheetTitle>
           </SheetHeader>
-          <ScrollArea className="flex-1">
-            <div className="space-y-4 py-4">
+          <ScrollArea className="min-h-0 flex-1 overflow-hidden">
+            <div className="space-y-4 px-4 py-4">
               {cart.length === 0 ? (
                 <div className="text-center py-8">
                   <ShoppingCart className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
@@ -367,38 +366,39 @@ export function GuestMenuPageClient({ initialMenu, qrToken }: { initialMenu: Gue
                       onRemove={removeFromCart}
                     />
                   ))}
-                  <Separator />
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span>Subtotal</span>
-                      <span>{formatCurrency(cartTotal)}</span>
-                    </div>
-                    {session?.outlet.taxPercent && session.outlet.taxPercent > 0 && (
-                      <div className="flex justify-between text-sm text-muted-foreground">
-                        <span>Tax ({session.outlet.taxPercent}%)</span>
-                        <span>{formatCurrency(cartTotal * session.outlet.taxPercent / 100)}</span>
-                      </div>
-                    )}
-                    {session?.outlet.serviceChargePercent && session.outlet.serviceChargePercent > 0 && (
-                      <div className="flex justify-between text-sm text-muted-foreground">
-                        <span>Service Charge ({session.outlet.serviceChargePercent}%)</span>
-                        <span>{formatCurrency(cartTotal * session.outlet.serviceChargePercent / 100)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between font-medium border-t pt-2">
-                      <span>Total</span>
-                      <span>{formatCurrency(
-                        cartTotal + 
-                        (cartTotal * (session?.outlet.taxPercent ?? 0) / 100) + 
-                        (cartTotal * (session?.outlet.serviceChargePercent ?? 0) / 100)
-                      )}</span>
-                    </div>
-                  </div>
                 </>
               )}
             </div>
           </ScrollArea>
-          <SheetFooter className="border-t p-4">
+          <SheetFooter className="shrink-0 border-t bg-popover p-4">
+            {cart.length > 0 && (
+              <div className="space-y-2 pb-1">
+                <div className="flex justify-between text-sm">
+                  <span>Subtotal</span>
+                  <span>{formatCurrency(cartTotal)}</span>
+                </div>
+                {session?.outlet.taxPercent && session.outlet.taxPercent > 0 && (
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>Tax ({session.outlet.taxPercent}%)</span>
+                    <span>{formatCurrency(cartTotal * session.outlet.taxPercent / 100)}</span>
+                  </div>
+                )}
+                {session?.outlet.serviceChargePercent && session.outlet.serviceChargePercent > 0 && (
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>Service Charge ({session.outlet.serviceChargePercent}%)</span>
+                    <span>{formatCurrency(cartTotal * session.outlet.serviceChargePercent / 100)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between font-medium border-t pt-2">
+                  <span>Total</span>
+                  <span>{formatCurrency(
+                    cartTotal + 
+                    (cartTotal * (session?.outlet.taxPercent ?? 0) / 100) + 
+                    (cartTotal * (session?.outlet.serviceChargePercent ?? 0) / 100)
+                  )}</span>
+                </div>
+              </div>
+            )}
             {orderSuccess ? (
               <div className="text-center text-green-600">
                 <Check className="h-6 w-6 mx-auto mb-2" />
