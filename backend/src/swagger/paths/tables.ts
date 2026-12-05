@@ -169,7 +169,7 @@ registry.registerPath({
   tags: ['Tables'],
   summary: 'Get QR code image for table',
   description:
-    'Returns a PNG image of the QR code for the table. The QR code contains the table token.',
+    'Returns a PNG image of the QR code for the table. The QR code contains the public guest menu URL (`{FRONTEND_URL}/m/{token}`), so scanning it opens the menu directly.',
   security: [{ bearerAuth: [] }],
   request: {
     headers: outletHeaders,

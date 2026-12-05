@@ -574,8 +574,16 @@ function QRCodeDialog() {
               Copy
             </Button>
           </div>
-          <p className="text-sm text-muted-foreground text-center">
-            Token: <code className="font-mono">{qrData.table.qrToken}</code>
+          <p className="text-sm text-muted-foreground text-center break-all">
+            Link:{' '}
+            <a
+              href={`/m/${qrData.table.qrToken}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-primary underline"
+            >
+              {`${window.location.origin}/m/${qrData.table.qrToken}`}
+            </a>
           </p>
         </div>
       </DialogContent>

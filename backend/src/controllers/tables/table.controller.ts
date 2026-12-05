@@ -9,6 +9,7 @@ import {
   regenerateQrToken,
 } from '@/services/tables/table.service';
 import { sendSuccess, sendPaginated } from '@/utils/response';
+import { env } from '@/config/env';
 import QRCode from 'qrcode';
 
 export const listTablesController: RequestHandler = async (req, res, next) => {
@@ -102,8 +103,9 @@ export const getTableQrImageController: RequestHandler = async (req, res, next) 
 
     const table = await getTable(req.user!, outletId, id);
 
-    // Generate QR code image from the table's QR token
-    const qrImage = await QRCode.toBuffer(table.qr_token, {
+    // Encode the public guest menu URL so scanning opens the app directly
+    const guestMenuUrl = `${env.FRONTEND_URL.replace(/\/$/, '')}/m/${table.qr_token}`;
+    const qrImage = await QRCode.toBuffer(guestMenuUrl, {
       type: 'png',
       width: 300,
       margin: 2,
@@ -114,7 +116,7 @@ export const getTableQrImageController: RequestHandler = async (req, res, next) 
     });
 
     res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Cache-Control', 'private, no-store');
     res.send(qrImage);
   } catch (error) {
     next(error);
